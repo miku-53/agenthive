@@ -9,9 +9,109 @@ const CAT_HEADINGS = {
   models: '模型与算力',
   safety: '安全与治理',
   applications: '行业应用',
-  ecosystem: '生态与趋势'
+  ecosystem: '生态与趋势',
+  writing: '写作方法论'
 };
-const CAT_ORDER = ['agents', 'rag', 'models', 'safety', 'applications', 'ecosystem'];
+const CAT_ORDER = ['agents', 'rag', 'models', 'safety', 'applications', 'ecosystem', 'writing'];
+
+// ---- 创作类工件：标题 / 正文框架 / 自查清单 ----
+const ARTIFACT_TITLES = { resume: '简历', proposal: '方案书', email: '邮件', summary: '总结', speech: '演讲稿' };
+
+const ARTIFACT_BODIES = {
+  resume: [
+    '**基本信息**：姓名｜电话｜邮箱｜求职意向：［填写］',
+    '**教育经历**：［学校｜专业｜学历｜起止时间］（倒序排列）',
+    '**实习 / 项目经历**（每段 2-3 条，STAR 法则 + 量化）：',
+    '- ［公司 / 项目｜职位｜起止时间］',
+    '  - 情境 / 任务 (S/T)：［业务场景与你要解决的问题］',
+    '  - 行动 (A)：［动词开头：主导 / 搭建 / 优化 / 推动…］',
+    '  - 结果 (R)：［量化数字：提升 X% / 覆盖 X 人 / 节省 X 小时］',
+    '**专业技能**：［按 精通 / 熟练 / 了解 分层，只写能当场证会的］',
+    '**自我评价**：［2-3 条，对齐目标岗位 JD，拒绝空话］'
+  ],
+  proposal: [
+    '**背景与问题**：［现状、痛点、为什么现在要做］',
+    '**目标与衡量指标**：［可验收的数字目标，如 上线后 NPS ≥ 40］',
+    '**备选方案对比**：［至少两个方案 × 成本 / 风险 / 周期 三维对比表］',
+    '**推荐方案与理由**：［结论先行，再给论据］',
+    '**风险与预案**：［每条风险配一个可执行的预案］',
+    '**里程碑与预算**：［阶段 / 交付物 / 负责人 / 费用］'
+  ],
+  email: [
+    '**主题行**：［一句话：事项 + 截止时间，如「请于 1/15 前确认 Q1 预算」］',
+    '**称呼**：［收件人 + 职务］',
+    '**结论先行 (BLUF)**：［第一段直接说请求或结论］',
+    '**要点列表**：［背景 / 依据 / 附件说明，每条一行］',
+    '**行动请求**：［请于 X 月 X 日 X 点前 回复 / 确认 / 审批］',
+    '**署名**：［姓名 + 部门 + 联系方式］'
+  ],
+  summary: [
+    '**总体结论**：［一句话概括本周期表现与最大变化］',
+    '**主要成果**：［全部数据化：完成 X、提升 Y%、节省 Z 人天］',
+    '**问题与不足**：［写现象 + 影响，不写借口］',
+    '**原因分析**：［每条问题追到可改变的原因层］',
+    '**下一步计划**：［事项 / 责任人 / 截止时间 三要素齐全］'
+  ],
+  speech: [
+    '**开场钩子（30 秒）**：［一个问题 / 一个小故事 / 一个反直觉数据］',
+    '**主体三点**：［每点 = 观点 + 故事或数据 + 一句小结］',
+    '**收尾金句**：［可被引用的一句话］',
+    '**行动号召**：［听完后希望大家立刻做的一件事］',
+    '**字数核对**：［按 200 字/分钟 核：3 分钟 ≈ 600 字］'
+  ]
+};
+
+const ARTIFACT_CHECKLISTS = {
+  resume: ['一页以内（应届）', '导出 PDF，命名「姓名-岗位-学校」', '每条经历动词开头且有量化结果', '通读查错别字（一票否决项）', '联系方式真实可达'],
+  proposal: ['目标可衡量（有数字）', '至少两个备选方案并对比', '风险有可执行预案', '里程碑与预算对齐'],
+  email: ['主题行含事项 + 截止时间', '结论先行（BLUF）', '一封邮件只办一件事', '附件在正文提及'],
+  summary: ['成果全部数据化', '问题写原因不写借口', '下一步有计划有责任人', '不报喜藏忧'],
+  speech: ['开场 30 秒内有钩子', '主体只讲 3 点', '每点有故事或数据支撑', '结尾有金句 + 行动号召', '按 200 字/分钟核字数']
+};
+
+// 创作类工件渲染：规范速查（真实检索）→ 正文框架（占位引导）→ 自查清单 → 参考资料
+async function renderArtifact(ctx, meta) {
+  const { mission, blackboard, emit } = ctx;
+  const artifact = mission.artifact;
+  const name = ARTIFACT_TITLES[artifact] || artifact;
+  const notes = blackboard.notes.slice(0, 5);
+  const lines = [];
+  lines.push('# ' + clip(mission.goal, 40) + '（' + name + ' · 初稿框架）');
+  lines.push('');
+  lines.push('> 由 **AgentHive 多智能体团队**完成 · ' + meta.dateStr + ' · ' + meta.modeLabel);
+  lines.push('> ⚠ 离线模板模式：结构、规范与方法论真实可用，**个人 / 项目内容需你填写**；配置大模型后可自动润色成稿。');
+  if (!notes.length) lines.push('> ⚠ 知识库未检索到相关方法论，以下为通用模板。');
+  lines.push('');
+  lines.push('## 一、写作规范速查（来自知识库）');
+  lines.push('');
+  if (!notes.length) lines.push('- （暂无检索结果）');
+  for (const n of notes) {
+    lines.push('- **' + n.title + '**：' + clip(n.bullets.join('；'), 150) + ' [' + n.ref + ']');
+  }
+  lines.push('');
+  lines.push('## 二、' + name + '正文框架（占位符需替换）');
+  lines.push('');
+  for (const l of (ARTIFACT_BODIES[artifact] || ARTIFACT_BODIES.resume)) lines.push(l);
+  lines.push('');
+  lines.push('## 三、提交前自查清单');
+  lines.push('');
+  for (const c of (ARTIFACT_CHECKLISTS[artifact] || ARTIFACT_CHECKLISTS.resume)) lines.push('- [ ] ' + c);
+  lines.push('');
+  lines.push('## 参考资料');
+  lines.push('');
+  if (!notes.length) lines.push('- （暂无）');
+  for (const n of notes) lines.push('[' + n.ref + '] ' + n.title + ' — ' + n.source);
+  for (const l of lines) {
+    mission.report += l + '\n';
+    await stream(ctx, l + '\n');
+  }
+  emit('artifact', { id: 'report', kind: 'report', name: name + '.md', chars: mission.report.length });
+  emit('msg', {
+    from: 'writer',
+    to: 'reviewer',
+    text: name + '初稿框架完成（含规范速查 ' + notes.length + ' 条与自查清单），请按清单审校。'
+  });
+}
 
 function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
@@ -44,6 +144,13 @@ async function execute(step, ctx) {
 
   const tools = [...new Set(mission.spans.map((s) => s.tool))];
   const cats = [...new Set(blackboard.notes.map((n) => n.category))];
+
+  // 创作类任务：走工件渲染器，不套研究报告骨架
+  if (mission.artifact && ARTIFACT_BODIES[mission.artifact]) {
+    await renderArtifact(ctx, { dateStr, modeLabel });
+    return;
+  }
+
   const parts = [];
 
   parts.push('# ' + title);
@@ -57,6 +164,10 @@ async function execute(step, ctx) {
     '**研究覆盖**：' + blackboard.notes.length + ' 条来源笔记，横跨 ' + cats.length + ' 个主题领域' + (blackboard.charts.length ? '，含 ' + blackboard.charts.length + ' 个数据集可视化' : ''),
     topInsightLine(blackboard)
   ];
+  // 相关性闸门：检索不到相关内容时诚实声明，不许拿无关内容硬拼
+  if (!blackboard.notes.length) {
+    summaryLines.splice(1, 0, '**覆盖警告**：知识库未检索到与目标相关的内容，以下为通用结构初稿；建议配置大模型或补充语料后再正式使用。');
+  }
   parts.push('## 摘要', '');
   if (config.llm.enabled) {
     try {

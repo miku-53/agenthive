@@ -43,6 +43,7 @@ function createMission(goal) {
     createdAt: Date.now(),
     durationMs: 0,
     plan: [],
+    artifact: null,
     agents: {},
     messages: [],
     notes: [],

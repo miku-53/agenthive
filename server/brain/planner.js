@@ -6,6 +6,24 @@ const config = require('../config');
 
 const AGENT_KEYS = Object.keys(ROLES);
 
+// 创作类工件识别：简历 / 方案书 / 邮件 / 总结 / 演讲稿
+const ARTIFACT_NAMES = { resume: '简历', proposal: '方案书', email: '邮件', summary: '总结', speech: '演讲稿' };
+const ARTIFACT_RULES = [
+  { re: /简历|求职|应聘|resume/i, artifact: 'resume' },
+  { re: /方案书|策划案|提案|写.{0,6}方案|做.{0,6}方案|拟.{0,6}方案/, artifact: 'proposal' },
+  { re: /邮件|邀请函|通知稿/, artifact: 'email' },
+  { re: /总结|复盘|汇报/, artifact: 'summary' },
+  { re: /演讲|发言稿|致辞|宣讲稿/, artifact: 'speech' }
+];
+
+function detectArtifact(goal) {
+  const g = String(goal || '');
+  for (const r of ARTIFACT_RULES) {
+    if (r.re.test(g)) return r.artifact;
+  }
+  return null;
+}
+
 function stepsOf(pairs) {
   return pairs.map(([agent, title, detail, group], i) => ({
     id: 's' + (i + 1), agent, title, detail, group: group || null
@@ -68,8 +86,20 @@ const TEMPLATES = [
 ];
 
 function offlinePlan(goal) {
+  const artifact = detectArtifact(goal);
+  if (artifact) {
+    return {
+      intent: 'create',
+      artifact,
+      steps: stepsOf([
+        ['researcher', '方法论与范例检索', '检索该类文书的结构规范与优秀范例'],
+        ['writer', '按模板成稿', '按「规范速查 - 正文框架 - 自查清单」结构产出初稿'],
+        ['reviewer', '规范质检', '检查结构、规范与引用完整性并评分']
+      ])
+    };
+  }
   const tpl = TEMPLATES.find((t) => t.match.test(goal)) || TEMPLATES[TEMPLATES.length - 1];
-  return { intent: tpl.intent, steps: tpl.steps() };
+  return { intent: tpl.intent, artifact: null, steps: tpl.steps() };
 }
 
 // 大模型规划：要求 JSON 输出并做严格校验，任何异常回退离线模板
@@ -97,14 +127,17 @@ async function llmPlan(goal) {
 }
 
 async function makePlan(goal) {
+  let plan = null;
   if (config.llm.enabled) {
     try {
-      return await llmPlan(goal);
+      plan = await llmPlan(goal);
     } catch (err) {
       // 回退离线规划（调用方会把 notice 展示出来）
     }
   }
-  return offlinePlan(goal);
+  if (!plan) plan = offlinePlan(goal);
+  if (!plan.artifact) plan.artifact = detectArtifact(goal);
+  return plan;
 }
 
-module.exports = { makePlan, offlinePlan };
+module.exports = { makePlan, offlinePlan, detectArtifact, ARTIFACT_NAMES };

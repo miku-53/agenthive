@@ -11,10 +11,12 @@ async function execute(step, ctx) {
     },
     {
       name: '数据可视化',
-      pass: blackboard.charts.length >= 1,
-      note: blackboard.charts.length
-        ? '已嵌入 ' + blackboard.charts.length + ' 张图表'
-        : (blackboard.notes.some((n) => n.data && n.data.length >= 2) ? '缺少图表，而研究材料中存在可用数据集' : '缺少图表（本轮研究未发现结构化数据集）')
+      pass: mission.artifact ? true : blackboard.charts.length >= 1,
+      note: mission.artifact
+        ? '创作类任务（' + mission.artifact + '）无数据集，免检'
+        : (blackboard.charts.length
+          ? '已嵌入 ' + blackboard.charts.length + ' 张图表'
+          : (blackboard.notes.some((n) => n.data && n.data.length >= 2) ? '缺少图表，而研究材料中存在可用数据集' : '缺少图表（本轮研究未发现结构化数据集）'))
     },
     {
       name: '引用溯源',
@@ -23,8 +25,8 @@ async function execute(step, ctx) {
     },
     {
       name: '结构完整',
-      pass: /## 摘要/.test(report) && /## 参考/.test(report),
-      note: '摘要 / 正文 / 参考资料结构' + (/## 摘要/.test(report) && /## 参考/.test(report) ? '完整' : '缺失')
+      pass: (/## 摘要/.test(report) || !!mission.artifact) && /## 参考/.test(report),
+      note: '摘要或工件正文 / 参考资料结构' + ((/## 摘要/.test(report) || !!mission.artifact) && /## 参考/.test(report) ? '完整' : '缺失')
     },
     {
       name: '篇幅适中',
