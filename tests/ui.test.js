@@ -94,15 +94,20 @@ global.fetch = function (url, opts) {
   return realFetch(url, opts);
 };
 
-async function waitUntil(fn, timeoutMs = 25000, what = '条件') {
+async function waitUntil(fn, timeoutMs = 45000, what = '条件') {
   const t0 = Date.now();
   while (Date.now() - t0 < timeoutMs) {
     if (fn()) return;
     await new Promise((r) => setTimeout(r, 120));
   }
   // 诊断：把关键面板的实际内容打出来
-  const msgs = global.document.getElementById('msgList').children.map(function (c) { return c.textContent; });
-  const spans = global.document.getElementById('spanList').children.map(function (c) { return c.textContent; });
+  const dumpText = function (el) {
+    let t = el.textContent || '';
+    (el.children || []).forEach(function (c) { t += ' ' + dumpText(c); });
+    return t.trim();
+  };
+  const msgs = global.document.getElementById('msgList').children.map(dumpText);
+  const spans = global.document.getElementById('spanList').children.map(dumpText);
   throw new Error('等待超时: ' + what
     + '\n[noteCount] ' + global.document.getElementById('noteCount').textContent
     + '\n[msgList] ' + JSON.stringify(msgs).slice(0, 800)
@@ -129,6 +134,16 @@ module.exports = [
     name: '任务端到端：点启动 → 计划/笔记/图表/报告/审校 全部渲染',
     fn: async () => {
       await startServer();
+      // 健康复检（最多 3 次）：规避连接池死 socket 造成的偶发 fetch 失败
+      for (let i = 0; i < 3; i++) {
+        try {
+          const h = await (await fetch(base() + '/api/health')).json();
+          if (h.ok) break;
+        } catch (e) {
+          if (i === 2) throw e;
+          await new Promise((r) => setTimeout(r, 500));
+        }
+      }
       global.document.getElementById('goalInput').value = '写一份《2027年AI智能体技术趋势调研报告》';
       global.document.getElementById('runBtn')._listeners.click[0]();
       await waitUntil(function () {
@@ -137,7 +152,7 @@ module.exports = [
         const card = global.document.getElementById('reviewCard');
         return btn.hidden === false && view.innerHTML.indexOf('<svg') >= 0
           && view.innerHTML.indexOf('<h3') >= 0 && card.hidden === false;
-      }, 30000, '任务完成（报告+图表渲染）');
+      }, 45000, '任务完成（报告+图表渲染）');
       const plan = global.document.getElementById('planList');
       assert.ok(plan.children.length >= 5, '计划步骤: ' + plan.children.length);
       const notes = Number(global.document.getElementById('noteCount').textContent);

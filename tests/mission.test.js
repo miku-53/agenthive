@@ -57,5 +57,25 @@ module.exports = [
       const m2 = await runMission({ goal: '随便介绍一下今天 date 的概念', emit: c2.emit });
       if (!m2.plan.length) throw new Error('通用计划为空');
     }
+  },
+  {
+    name: '简历任务端到端：创作流水线产出框架+方法论+引用',
+    fn: async () => {
+      const c = collector();
+      const m = await runMission({ goal: '帮我写一份求职简历', emit: c.emit });
+      if (m.artifact !== 'resume') throw new Error('artifact 未存档');
+      const r = m.report || '';
+      for (const sec of ['写作规范速查', '简历正文框架', '自查清单', '## 参考资料']) {
+        if (!r.includes(sec)) throw new Error('缺章节: ' + sec);
+      }
+      if (!r.includes('STAR')) throw new Error('未引用 STAR 方法论');
+      if (!r.includes('量化')) throw new Error('未引用量化要求');
+      if (!m.review || m.review.score < 85) {
+        throw new Error('评分过低: ' + (m.review && m.review.score));
+      }
+      // 消息总线应解释为何没有分析师/工程师
+      const explain = c.events.some((e) => e.type === 'msg' && /分析师/.test(e.data.text || '') && /不介入/.test(e.data.text || ''));
+      if (!explain) throw new Error('规划师未解释流水线取舍');
+    }
   }
 ];

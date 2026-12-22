@@ -40,5 +40,32 @@ module.exports = [
         if (s.id !== 's' + (i + 1)) throw new Error('步骤 ID 错误');
       });
     }
+  },
+  {
+    name: '简历目标 → create 模板 + resume 工件',
+    fn: async () => {
+      const p = planner.offlinePlan('帮我写一份求职简历');
+      if (p.intent !== 'create') throw new Error('意图: ' + p.intent);
+      if (p.artifact !== 'resume') throw new Error('工件: ' + p.artifact);
+      if (p.steps[p.steps.length - 1].agent !== 'reviewer') throw new Error('末步应是审校');
+    }
+  },
+  {
+    name: '方案书 → proposal；调研报告不带工件',
+    fn: async () => {
+      const a = planner.offlinePlan('写一份项目方案书');
+      if (a.artifact !== 'proposal') throw new Error('proposal 失败: ' + a.artifact);
+      const b = planner.offlinePlan('写一份 AI 趋势调研报告');
+      if (b.artifact !== null) throw new Error('调研不应带工件: ' + b.artifact);
+      if (b.intent !== 'research') throw new Error('调研意图错误');
+    }
+  },
+  {
+    name: '总结 / 邮件 / 演讲 工件识别',
+    fn: async () => {
+      if (planner.offlinePlan('写一份季度工作总结').artifact !== 'summary') throw new Error('summary 失败');
+      if (planner.offlinePlan('写一封邀请函邮件').artifact !== 'email') throw new Error('email 失败');
+      if (planner.offlinePlan('准备 3 分钟获奖演讲稿').artifact !== 'speech') throw new Error('speech 失败');
+    }
   }
 ];

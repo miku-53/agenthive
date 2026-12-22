@@ -3,6 +3,7 @@ const storage = require('../storage');
 const config = require('../config');
 const registry = require('../tools/registry');
 const planner = require('./planner');
+const { ARTIFACT_NAMES } = require('./planner');
 const { roster } = require('./roles');
 const researcher = require('./agents/researcher');
 const analyst = require('./agents/analyst');
@@ -74,11 +75,15 @@ async function runMission({ goal, emit }) {
   // 1) 规划
   const plan = await planner.makePlan(goal);
   mission.plan = plan.steps;
+  mission.artifact = plan.artifact || null;
   emit('plan', { intent: plan.intent, steps: plan.steps });
   emit('msg', {
     from: 'planner',
     to: 'orchestrator',
-    text: '任务拆解为 ' + plan.steps.length + ' 步：' + plan.steps.map((s) => s.title).join(' → ')
+    text: plan.artifact
+      ? '任务类型：创作·' + (ARTIFACT_NAMES[plan.artifact] || plan.artifact)
+        + ' → 研究员(方法检索) → 写手(模板成稿) → 审校(规范质检)；本任务无数据集，分析师/工程师不介入'
+      : '任务拆解为 ' + plan.steps.length + ' 步：' + plan.steps.map((s) => s.title).join(' → ')
   });
   storage.persist(mission);
 
