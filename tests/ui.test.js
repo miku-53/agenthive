@@ -195,5 +195,20 @@ module.exports = [
       themeBtn._listeners.click[0]();
       assert.strictEqual(global.document.documentElement._attrs['data-theme'], 'dark');
     }
+  },
+  {
+    name: '樱花动漫模式开关往返',
+    fn: async () => {
+      const animeBtn = global.document.getElementById('animeBtn');
+      animeBtn._listeners.click[0]();
+      assert.strictEqual(global.document.documentElement._attrs['data-anime'], '1');
+      assert.strictEqual(global.localStorage.getItem('ah.anime'), '1');
+      const petals = global.document.getElementById('petals');
+      assert.strictEqual(petals.hidden, false);
+      assert.ok(petals.children.length >= 10, '花瓣应生成');
+      animeBtn._listeners.click[0]();
+      assert.strictEqual(global.document.documentElement._attrs['data-anime'], '0');
+      assert.strictEqual(petals.hidden, true);
+    }
   }
 ];

@@ -4,6 +4,7 @@ const files = [
   'chart.test.js',
   'sandbox.test.js',
   'markdown.test.js',
+  'markdown-browser.test.js',
   'registry.test.js',
   'planner.test.js',
   'mission.test.js',

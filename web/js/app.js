@@ -50,8 +50,40 @@
     stepStates: [],
     chatBusy: false,
     runActive: false,
-    openMissionId: null
+    openMissionId: null,
+    anime: false
   };
+
+  // 容错兜底：markdown.js 因缓存/扩展/拦截等原因没加载成功时，注入安全降级渲染器，
+  // 保证页面在任何环境下都不会因为 MD 未定义而崩溃
+  if (typeof window !== 'undefined' &&
+      (!window.MD || typeof window.MD.render !== 'function' || typeof window.MD.esc !== 'function')) {
+    window.MD = (function () {
+      function esc(s) {
+        return String(s)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+      function render(src) {
+        return String(src || '').split(/\n{2,}/).map(function (block) {
+          var lines = block.split('\n').map(function (l) {
+            return esc(l)
+              .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+              .replace(/`([^`]+)`/g, '<code>$1</code>');
+          });
+          if (/^#{1,4}\s/.test(block)) return '<h2>' + lines.join('<br>') + '</h2>';
+          if (/^[-*]\s/.test(block)) {
+            return '<ul>' + lines.map(function (l) {
+              return '<li>' + l.replace(/^[-*]\s*/, '') + '</li>';
+            }).join('') + '</ul>';
+          }
+          return '<p>' + lines.join('<br>') + '</p>';
+        }).join('');
+      }
+      return { render: render, esc: esc };
+    })();
+    window.__MD_DEGRADED__ = true;
+  }
 
   function $(id) { return document.getElementById(id); }
 
@@ -873,6 +905,7 @@
     $('sbMode').textContent = '模式：' + (d.mode === 'llm' ? '大模型在线' : '离线演示引擎');
     $('sbCorpus').textContent = '语料 ' + d.corpusEntries + ' 条';
     $('sbTools').textContent = '工具 ' + d.tools + ' 个';
+    if (window.__MD_DEGRADED__) $('sbMode').textContent += ' · MD 降级';
   }
   function tickUptime() {
     fetch('/api/health')
@@ -974,6 +1007,33 @@
     $('themeBtn').textContent = state.theme === 'dark' ? '🌙' : '☀️';
   }
 
+  // ---------- 樱花动漫模式 ----------
+  function applyAnime(on) {
+    state.anime = on;
+    document.documentElement.setAttribute('data-anime', on ? '1' : '0');
+    localStorage.setItem('ah.anime', on ? '1' : '0');
+    var btn = $('animeBtn');
+    if (btn) btn.classList.toggle('active', on);
+    var box = $('petals');
+    if (!box) return;
+    if (on) {
+      if (!box.children.length) {
+        for (var i = 0; i < 14; i++) {
+          var p = document.createElement('div');
+          p.className = 'petal';
+          p.style.left = (Math.random() * 100).toFixed(1) + '%';
+          p.style.width = p.style.height = (8 + Math.random() * 10).toFixed(0) + 'px';
+          p.style.animationDuration = (7 + Math.random() * 8).toFixed(1) + 's';
+          p.style.animationDelay = (-Math.random() * 12).toFixed(1) + 's';
+          box.appendChild(p);
+        }
+      }
+      box.hidden = false;
+    } else {
+      box.hidden = true;
+    }
+  }
+
   // ---------- 事件绑定 ----------
   function bindEvents() {
     document.addEventListener('keydown', function (e) {
@@ -1015,6 +1075,7 @@
     $('menuBtn').addEventListener('click', function () { document.body.classList.add('side-open'); });
     $('overlay').addEventListener('click', function () { document.body.classList.remove('side-open'); });
     $('themeBtn').addEventListener('click', toggleTheme);
+    $('animeBtn').addEventListener('click', function () { applyAnime(!state.anime); });
     $('helpBtn').addEventListener('click', showTour);
     $('tourDone').addEventListener('click', hideTour);
     $('tour').addEventListener('click', function (e) {
@@ -1107,6 +1168,7 @@
   function init() {
     document.documentElement.setAttribute('data-theme', state.theme);
     $('themeBtn').textContent = state.theme === 'dark' ? '🌙' : '☀️';
+    if (localStorage.getItem('ah.anime') === '1') applyAnime(true);
     bindEvents();
     chatWelcome();
     loadStatus();
