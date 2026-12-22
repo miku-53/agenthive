@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AgentHive 群智蜂巢 · 多智能体自主任务平台</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%90%9D%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <aside id="sidebar">
+    <div class="side-head">
+      <div class="brand-tile">🐝</div>
+      <div>
+        <div class="app-name">AgentHive <span class="cn">群智蜂巢</span></div>
+        <div class="app-sub">多智能体自主任务平台</div>
+      </div>
+    </div>
+    <button id="newMission" class="btn-primary">＋ 下达新任务</button>
+    <div class="side-label">任务档案</div>
+    <nav id="missionList"></nav>
+    <div class="side-foot">
+      <div id="statusPill" class="pill">
+        <span class="dot"></span>
+        <span id="statusText">检测中…</span>
+      </div>
+      <div class="foot-note">《创新创业综合实践（二）》集训作品<br />离线演示引擎 + 可选大模型增强</div>
+    </div>
+  </aside>
+
+  <div id="overlay"></div>
+
+  <main>
+    <header id="topbar">
+      <button id="menuBtn" class="icon-btn" aria-label="打开菜单">☰</button>
+      <nav id="tabs" class="tabs">
+        <button class="tab active" data-view="mission">🚀 任务台</button>
+        <button class="tab" data-view="chat">💬 对话</button>
+        <button class="tab" data-view="tools">🧰 工具箱</button>
+        <button class="tab" data-view="trace">📈 轨迹</button>
+      </nav>
+      <button id="helpBtn" class="icon-btn" title="使用指南">?</button>
+      <button id="themeBtn" class="icon-btn" aria-label="切换主题">🌙</button>
+    </header>
+
+    <!-- 任务台 -->
+    <section id="view-mission" class="view">
+      <div id="missionInput" class="hero">
+        <div class="hero-badge">🚀 多智能体自主任务平台 · 零依赖 · 可离线演示</div>
+        <h1 class="hero-title">给一个目标，<span class="grad-text">六个智能体</span>帮你干完</h1>
+        <p class="hero-sub">不用写提示词、不用一步步对话。下达目标后，规划师拆解任务，研究员检索资料，分析师画图表，工程师沙箱验证，写手成稿，审校质检——全程可视化。</p>
+
+        <div class="hero-input">
+          <textarea id="goalInput" rows="2" placeholder="试试：写一份《2027年AI智能体技术趋势调研报告》…（Ctrl+Enter 启动）"></textarea>
+          <button id="runBtn" class="btn-run">▶ 启动任务</button>
+        </div>
+        <div class="back-wrap"><button id="backToRun" class="mini-btn" hidden>◀ 返回进行中的任务</button></div>
+
+        <div class="how">
+          <div class="how-item"><span class="how-num">1</span><b>下达目标</b><small>自己写，或点下面任一示例卡</small></div>
+          <div class="how-arrow">→</div>
+          <div class="how-item"><span class="how-num">2</span><b>围观协作</b><small>看六个智能体实时分工干活</small></div>
+          <div class="how-arrow">→</div>
+          <div class="how-item"><span class="how-num">3</span><b>收下成果</b><small>审校通过后一键下载报告</small></div>
+        </div>
+
+        <div class="examples-label">热身示例 · 点卡片立即开跑</div>
+        <div id="exampleGrid" class="examples"></div>
+      </div>
+
+      <div id="missionRun" class="mission-run" hidden>
+        <div class="run-head">
+          <div class="run-head-l">
+            <div id="runTitle" class="run-title">任务</div>
+            <div id="runMode" class="run-mode"></div>
+          </div>
+          <div id="runStats" class="run-stats"></div>
+        </div>
+
+        <div class="progress-row">
+          <div class="progress"><i id="progressFill"></i></div>
+          <span id="progressText" class="progress-text">0 / 0 步</span>
+        </div>
+        <div id="stepper" class="stepper"></div>
+
+        <div class="run-grid">
+          <div class="run-left">
+            <div class="panel">
+              <div class="panel-title">📋 执行计划</div>
+              <div id="planList" class="plan-list"></div>
+            </div>
+            <div class="panel">
+              <div class="panel-title">🗂 研究笔记 <span id="noteCount" class="badge">0</span></div>
+              <div id="noteList" class="note-list"><div class="mini-empty">研究员检索后会出现在这里</div></div>
+            </div>
+            <div class="panel">
+              <div class="panel-title">📡 智能体消息总线</div>
+              <div id="msgList" class="msg-list"><div class="mini-empty">智能体之间的沟通会实时显示在这里</div></div>
+            </div>
+            <div class="panel">
+              <div class="panel-title">🧾 工具调用时间线</div>
+              <div id="spanList" class="span-list"><div class="mini-empty">每次调用检索/图表/沙箱都会记录在这里</div></div>
+            </div>
+          </div>
+          <div class="run-right">
+            <div id="reviewCard" class="review-card" hidden></div>
+            <div id="tocPanel" class="panel toc-panel" hidden>
+              <div class="panel-title">📑 报告目录</div>
+              <div id="tocList" class="toc-list"></div>
+            </div>
+            <div class="panel report-panel">
+              <div class="panel-title">
+                📄 成果报告
+                <span class="report-actions">
+                  <button id="copyBtn" class="mini-btn" hidden>复制</button>
+                  <button id="downloadBtn" class="mini-btn primary" hidden>⬇ 下载 .md</button>
+                </span>
+              </div>
+              <div id="reportView" class="report-view"><div class="report-empty">报告将在这里实时生成…<br /><small>右侧完成后会出现「下载 .md」按钮</small></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 对话 -->
+    <section id="view-chat" class="view" hidden>
+      <div id="chat" class="chat-area"></div>
+      <form id="composer" class="composer">
+        <textarea id="chatInput" rows="1" placeholder="快速提问，例如：MCP 是什么？（Enter 发送）"></textarea>
+        <button id="chatSend" type="submit" aria-label="发送">➤</button>
+      </form>
+    </section>
+
+    <!-- 工具箱 -->
+    <section id="view-tools" class="view" hidden>
+      <div class="view-head">
+        <h2>🧰 MCP 风格工具中心</h2>
+        <p>智能体不写死工具，而是通过统一注册中心调用：标准 Schema、统一网关、全程审计 —— 可直接桥接真实 MCP Server</p>
+      </div>
+      <div id="toolGrid" class="tool-grid"></div>
+    </section>
+
+    <!-- 轨迹 -->
+    <section id="view-trace" class="view" hidden>
+      <div class="view-head">
+        <h2>📈 任务轨迹（可观测性）</h2>
+        <p>每一次工具调用的时序瀑布 —— 智能体系统从 Demo 走向生产的分水岭。先在任务台跑一次任务，再回来看。</p>
+      </div>
+      <div id="traceBody" class="trace-body"><div class="report-empty">暂无轨迹。<br /><small>去任务台启动一次任务，这里就会出现完整瀑布图。</small></div></div>
+    </section>
+
+    <footer id="statusbar">
+      <span id="sbMode">—</span>
+      <span class="sb-sep">·</span>
+      <span id="sbCorpus">—</span>
+      <span class="sb-sep">·</span>
+      <span id="sbTools">—</span>
+      <span class="sb-sep">·</span>
+      <span id="sbMissions">—</span>
+      <span class="sb-spacer"></span>
+      <span id="sbUptime">—</span>
+    </footer>
+  </main>
+
+  <div id="palette" hidden>
+    <div class="palette-card">
+      <input id="paletteInput" type="text" placeholder="输入命令：视图 / 示例任务 / 主题…（Enter 执行第一个，Esc 关闭）" />
+      <div id="paletteList" class="palette-list"></div>
+    </div>
+  </div>
+
+  <!-- 首次使用引导 -->
+  <div id="tour" hidden>
+    <div class="tour-card">
+      <div class="tour-brand">🐝 <b>AgentHive 群智蜂巢</b></div>
+      <h2>30 秒看懂怎么用</h2>
+      <p class="tour-sub">这不是聊天机器人 —— 它是一个「接目标、交成果」的智能体团队。</p>
+      <div class="tour-steps">
+        <div class="tour-step"><div class="ts-emoji">🎯</div><b>① 下达目标</b><p>在任务台自己写，或点一张示例卡片。例如：「写一份 AI 趋势调研报告」。</p></div>
+        <div class="tour-step"><div class="ts-emoji">🤖</div><b>② 围观协作</b><p>规划师拆任务，研究员查资料，分析师画图，工程师验证，全程实时可见。</p></div>
+        <div class="tour-step"><div class="ts-emoji">📄</div><b>③ 收下成果</b><p>审校评分通过后，得到一份带图表、带引用的报告，可复制可下载。</p></div>
+      </div>
+      <div class="tour-foot">
+        <button id="tourDone" class="btn-primary">开始使用 →</button>
+        <span class="tour-hint">随时点右上角「?」重新查看本指南 · 「任务台」和「对话」是两种用法</span>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/markdown.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

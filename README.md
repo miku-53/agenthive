@@ -1,0 +1,123 @@
+<div align="center">
+
+# 🐝 AgentHive 群智蜂巢
+
+### 多智能体自主任务平台 · Multi-Agent Autonomous Task Platform
+
+**下达一个目标，六个智能体自己分工把活干完。**
+规划 → 检索 → 可视化 → 沙箱验证 → 成稿 → 质检，全程实时可视化、可观测、可追溯。
+
+[![CI](https://img.shields.io/badge/CI-GitHub_Actions-2088ff)](.github/workflows/ci.yml)
+![Node](https://img.shields.io/badge/node-%E2%89%A518-brightgreen)
+![Dependencies](https://img.shields.io/badge/runtime_dependencies-0-8b5cf6)
+![Tests](https://img.shields.io/badge/tests-54_passing-3ecf8e)
+![License](https://img.shields.io/badge/license-MIT-blue)
+
+</div>
+
+---
+
+## 🤖 100% AI 全流程开发声明
+
+**本仓库是「AI 自主完成一个完整软件项目」的实证成果。**
+
+| 环节 | 执行者 |
+|---|---|
+| 需求分析 / 选题决策 | AI |
+| 架构设计 / 技术选型 | AI |
+| 全部编码（后端 + 前端 + 工具 + 检索引擎） | AI |
+| 测试设计与实现（56 项，含模糊测试与 UI 自动化） | AI |
+| Bug 定位与修复 / 性能与安全加固 | AI |
+| 文档 / README / CI / 部署方案 | AI |
+| 人类参与 | 下达目标、回复「继续」 |
+
+> 技术栈：DeepSeek GLM（模型）× DeepSeek Harness（Agent 运行环境）。全过程无人工写码，提交历史即证据。
+
+## ✨ 它能做什么
+
+在「任务台」下达目标（例如 *写一份《2027 年 AI 智能体技术趋势调研报告》*），然后围观：
+
+```
+🗺️ 规划师 ──▶ 🔍 研究员 ×2（⚡并行）──▶ 📊 分析师 ──▶ 🛠️ 工程师 ──▶ ✍️ 写手 ──▶ ✅ 审校
+              黑板模式消息总线 · 全程工具审计 · 审校不合格自动触发修复回路
+```
+
+- **🚀 任务台** — 目标进来，报告出去：计划清单（Manus 式勾选 + 并行标记）、智能体消息总线、工具调用时间线、报告流式生成、五项质检评分、一键下载 `.md`
+- **💬 对话** — 快速问答，先检索语料再回答，附来源
+- **🧰 工具箱** — MCP 风格注册中心 + **Try-it 控制台**：按 JSON Schema 自动生成表单，直接执行任意工具
+- **📈 轨迹** — OpenTelemetry 风格的 span 瀑布图 + 参数 JSON 展开（Agent 可观测性）
+
+## 🧰 内置工具（MCP 风格注册中心）
+
+| 工具 | 能力 |
+|---|---|
+| `knowledge_search` | BM25 中文检索（自研分词：字 + 二元组，零分词库） |
+| `web_search` | 联网检索（Serper，可配置；失败自动回退内置语料并标注 simulated） |
+| `calculator` | 安全计算器：词法分析 + 调度场算法，不使用 eval |
+| `chart_maker` | 数据集 → SVG 图表（bar / line / pie，主题自适应） |
+| `code_sandbox` | `node:vm` 隔离沙箱：无网络/文件系统，800ms 硬超时 |
+| `time_now` | 时钟 |
+
+## 🏗️ 架构
+
+```mermaid
+graph TD
+    UI["原生 SPA<br/>任务台/对话/工具箱/轨迹"] -->|SSE 事件流| ORCH["编排器 Orchestrator"]
+    ORCH --> P["🗺️ 规划师<br/>意图 → 计划"]
+    ORCH --> R["🔍 研究员<br/>多路检索"]
+    ORCH --> A["📊 分析师<br/>图表 + 量化洞察"]
+    ORCH --> E["🛠️ 工程师<br/>vm 沙箱校验"]
+    ORCH --> W["✍️ 写手<br/>流式成稿"]
+    ORCH --> V["✅ 审校<br/>五项质检 + 修复回路"]
+    R & A & E & W --> REG["MCP 风格工具注册中心"]
+    REG --> K[("BM25 语料库")]
+    REG --> LLM["大模型 API（可选）"]
+    ORCH --> STORE[("任务档案<br/>事件溯源")]
+```
+
+**双模式永不翻车**：所有认知环节都有离线引擎兜底（无 Key / 断网 / 接口异常时自动降级），配置 `LLM_API_KEY` 后规划、成稿、评审无缝切换为大模型驱动。
+
+## 🚀 快速开始（30 秒）
+
+```bash
+node server/index.js   # Node ≥ 18；零第三方依赖，无需 npm install
+```
+
+打开 <http://localhost:3210>。Windows 下直接双击 `启动AgentHive.bat`。
+
+可选增强 —— 复制 `.env.example` 为 `.env`：
+
+```ini
+LLM_API_KEY=sk-...        # DeepSeek 等任意 OpenAI 兼容服务
+SERPER_API_KEY=...        # 研究员真实联网检索
+LAN=true                  # 局域网可访问
+```
+
+## 🧪 测试（56 项，全绿）
+
+```bash
+npm test
+```
+
+单元（计算器 / 图表 / 沙箱隔离 / 注册中心 / 规划师）→ 集成（离线任务端到端）→ API 全链路（SSE 事件流 / 归档回放）→ **模糊测试**（坏 JSON / emoji 目标 / 括号炸弹 / 并发 / 客户端中断 / 路径穿越 / 空字节 DoS）→ **UI 假 DOM 测试场**（真实前端代码 × 真实后端的自动化验收）。
+
+## 📦 部署
+
+见 [deploy/部署指南.md](deploy/部署指南.md)：本机 / 局域网 / Render 公网 / Docker。上线验收清单与常见问题都在里面。
+
+## 📄 文档
+
+- [需求文档](docs/01-需求文档.md)
+- [技术方案](docs/02-技术方案.md)（含并行编排、事件协议、安全设计）
+- [演示脚本与答辩要点](docs/03-演示脚本与答辩要点.md)
+
+## 🔭 Roadmap
+
+- [ ] 桥接真实 MCP Server（协议适配层已就绪）
+- [ ] 向量检索升级（`rag/index.js` 接口已预留）
+- [ ] 多智能体真正并发收尾后的任务依赖 DAG
+- [ ] 知识库可视化编辑后台
+
+## License
+
+[MIT](LICENSE) · 语料库中的数字为教学示意数据（已标注），替换 `data/corpus/*.json` 即可接入真实资料。

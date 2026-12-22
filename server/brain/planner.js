@@ -1,0 +1,110 @@
+// 规划师：把目标拆解为步骤序列。
+// 离线模式：意图识别 + 任务模板；大模型模式：JSON 模式规划，失败自动回退离线。
+const { ROLES } = require('./roles');
+const llm = require('./llm');
+const config = require('../config');
+
+const AGENT_KEYS = Object.keys(ROLES);
+
+function stepsOf(pairs) {
+  return pairs.map(([agent, title, detail, group], i) => ({
+    id: 's' + (i + 1), agent, title, detail, group: group || null
+  }));
+}
+
+const TEMPLATES = [
+  {
+    intent: 'code',
+    match: /代码|算法|验证|测试.*程序|算.*正确/,
+    steps: () => stepsOf([
+      ['engineer', '设计验证方案', '根据目标编写 JS 验证代码，在沙箱中运行并记录输出'],
+      ['analyst', '整理验证数据', '把验证结果整理为可引用的数据点'],
+      ['writer', '撰写说明', '按「问题-方法-验证结果-结论」结构成稿'],
+      ['reviewer', '质量审校', '检查来源、数据与结构完整性并评分']
+    ])
+  },
+  {
+    intent: 'compute',
+    match: /计算|统计|预算|合计|平均|增长.*多少|多少.*增长/,
+    steps: () => stepsOf([
+      ['analyst', '收集相关数据集', '从研究笔记与语料中取出可用数据', 1],
+      ['engineer', '沙箱计算', '编写 JS 统计脚本求和/均值/极值，计算器复核关键数值', 1],
+      ['writer', '撰写结果说明', '给出计算过程、结果与解读'],
+      ['reviewer', '质量审校', '复核计算与表述']
+    ])
+  },
+  {
+    intent: 'compare',
+    match: /对比|比较|区别|选型|评估|优劣/,
+    steps: () => stepsOf([
+      ['researcher', '对象A资料收集', '围绕对比对象A检索概念、特征与数据', 1],
+      ['researcher', '对象B资料收集', '围绕对比对象B检索概念、特征与数据', 1],
+      ['analyst', '对比分析', '归纳异同点，量化差异并可视化'],
+      ['writer', '撰写对比报告', '按「对象-A-B-对比表-结论」结构成稿'],
+      ['reviewer', '质量审校', '检查对比维度是否对等、来源是否充分']
+    ])
+  },
+  {
+    intent: 'research',
+    match: /调研|报告|综述|现状|趋势|分析|方案|规划/,
+    steps: () => stepsOf([
+      ['researcher', '主题研究', '检索核心概念、发展脉络与关键事实', 1],
+      ['researcher', '数据与案例收集', '收集量化数据、行业案例与时间线', 1],
+      ['analyst', '数据分析与可视化', '整理数据集，生成图表与关键指标', 2],
+      ['engineer', '数据校验', '用沙箱脚本复核数据集的求和/均值/极值', 2],
+      ['writer', '撰写报告', '按「摘要-现状-趋势-挑战-建议」结构成稿'],
+      ['reviewer', '质量审校', '检查来源、数据与结构完整性并评分']
+    ])
+  },
+  {
+    intent: 'general',
+    match: /./,
+    steps: () => stepsOf([
+      ['researcher', '资料研究', '检索与目标相关的概念、事实与数据'],
+      ['writer', '撰写成果', '按「背景-发现-建议」结构成稿'],
+      ['reviewer', '质量审校', '检查来源与结构并评分']
+    ])
+  }
+];
+
+function offlinePlan(goal) {
+  const tpl = TEMPLATES.find((t) => t.match.test(goal)) || TEMPLATES[TEMPLATES.length - 1];
+  return { intent: tpl.intent, steps: tpl.steps() };
+}
+
+// 大模型规划：要求 JSON 输出并做严格校验，任何异常回退离线模板
+async function llmPlan(goal) {
+  const sys = '你是多智能体系统的规划师。可用角色：'
+    + AGENT_KEYS.join('/') + '。'
+    + '请把用户目标拆解为 3~6 个步骤，输出 JSON：{"intent":"research|compare|compute|code|general","steps":[{"agent":"角色","title":"步骤名","detail":"做什么"}]}。'
+    + '第一个角色通常是 researcher，最后一步必须是 reviewer 做质量审校。';
+  const raw = await llm.chatOnce([
+    { role: 'system', content: sys },
+    { role: 'user', content: '目标：' + goal }
+  ], { json: true, temperature: 0.2 });
+  const parsed = JSON.parse(raw);
+  if (!Array.isArray(parsed.steps) || parsed.steps.length < 2) throw new Error('步骤过少');
+  const steps = parsed.steps
+    .filter((s) => AGENT_KEYS.includes(s.agent))
+    .map((s, i) => ({
+      id: 's' + (i + 1),
+      agent: s.agent,
+      title: String(s.title || '步骤' + (i + 1)).slice(0, 30),
+      detail: String(s.detail || '').slice(0, 120)
+    }));
+  if (!steps.length) throw new Error('无有效步骤');
+  return { intent: String(parsed.intent || 'general').slice(0, 20), steps };
+}
+
+async function makePlan(goal) {
+  if (config.llm.enabled) {
+    try {
+      return await llmPlan(goal);
+    } catch (err) {
+      // 回退离线规划（调用方会把 notice 展示出来）
+    }
+  }
+  return offlinePlan(goal);
+}
+
+module.exports = { makePlan, offlinePlan };

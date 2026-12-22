@@ -1,0 +1,14 @@
+{
+  "name": "agenthive",
+  "version": "1.0.0",
+  "description": "AgentHive 群智蜂巢 —— 多智能体自主任务平台：规划/研究/分析/工程/写手/审校六角色协作，MCP 风格工具中心，任务轨迹可观测（零依赖 Node 后端 + 原生前端）",
+  "private": true,
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node server/index.js",
+    "test": "node tests/run-tests.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
