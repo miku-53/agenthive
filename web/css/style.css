@@ -38,6 +38,68 @@
   --shadow: 0 20px 50px rgba(28, 35, 51, 0.12);
 }
 
+/* ===== 樱花动漫模式（data-anime="1" 叠加在主题之上） ===== */
+[data-anime="1"] {
+  --bg: #170b1d;
+  --panel-solid: #221029;
+  --panel: rgba(255, 158, 199, 0.05);
+  --panel2: rgba(255, 158, 199, 0.09);
+  --glass: rgba(23, 11, 29, 0.8);
+  --line: rgba(255, 158, 199, 0.16);
+  --line-strong: rgba(255, 158, 199, 0.32);
+  --gridline: rgba(255, 158, 199, 0.06);
+  --text: #fdeef5;
+  --muted: #c99ab4;
+  --indigo: #ff7eb6;
+  --violet: #c084fc;
+  --cyan: #67e8f9;
+  --grad: linear-gradient(135deg, #ff7eb6, #c084fc 55%, #67e8f9);
+}
+[data-anime="1"][data-theme="light"] {
+  --bg: #fff0f6;
+  --panel-solid: #ffffff;
+  --panel: rgba(255, 255, 255, 0.75);
+  --panel2: rgba(255, 126, 182, 0.07);
+  --glass: rgba(255, 244, 249, 0.88);
+  --line: rgba(255, 126, 182, 0.18);
+  --line-strong: rgba(255, 126, 182, 0.32);
+  --gridline: rgba(255, 126, 182, 0.06);
+  --text: #3d1229;
+  --muted: #a06884;
+}
+[data-anime="1"] body::before {
+  background:
+    radial-gradient(58% 42% at 12% -4%, rgba(255, 126, 182, 0.22), transparent 62%),
+    radial-gradient(46% 36% at 88% 6%, rgba(103, 232, 249, 0.14), transparent 60%),
+    radial-gradient(44% 34% at 55% 108%, rgba(192, 132, 252, 0.16), transparent 62%);
+}
+
+/* 花瓣飘落 */
+#petals { position: fixed; inset: 0; pointer-events: none; z-index: 4; overflow: hidden; }
+#petals[hidden] { display: none; }
+.petal {
+  position: absolute; top: -24px;
+  background: radial-gradient(circle at 30% 30%, #ffe1ee, #ff9ec7);
+  border-radius: 60% 40% 60% 40%;
+  opacity: 0.85;
+  animation: petal-fall linear infinite;
+}
+@keyframes petal-fall {
+  0% { transform: translateY(-6vh) translateX(0) rotate(0deg); }
+  100% { transform: translateY(110vh) translateX(70px) rotate(340deg); }
+}
+
+/* 吉祥物 */
+.mascot { display: none; font-size: 34px; margin-bottom: 6px; animation: mascot-bounce 2.2s ease infinite; }
+[data-anime="1"] .mascot { display: block; }
+@keyframes mascot-bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+
+/* 动漫模式激活态按钮 */
+.icon-btn.active {
+  border-color: #ff7eb6; color: #ff7eb6;
+  box-shadow: 0 0 12px rgba(255, 126, 182, 0.4);
+}
+
 * { box-sizing: border-box; }
 html, body { height: 100%; }
 
