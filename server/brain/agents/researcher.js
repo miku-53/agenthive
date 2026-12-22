@@ -1,0 +1,106 @@
+// 研究员：把步骤与目标展开成多路检索词 → 知识库 + 联网 → 产出带引用的研究笔记
+
+const TOPIC_DICT = [
+  { re: /智能体|agent|agentic|协作|数字员工/i, qs: ['智能体 Agentic AI 自主行动 规划', '多智能体协作 A2A 协议', '智能体记忆系统'] },
+  { re: /rag|检索增强|知识库/i, qs: ['RAG 检索增强生成 演进', '混合检索 向量数据库 重排', 'Agentic RAG 检索策略'] },
+  { re: /趋势|展望|2027|未来/i, qs: ['2027 展望 智能体操作系统', '推理成本 下降 趋势', 'scaling law 下一阶段'] },
+  { re: /安全|治理|监管|合规|幻觉|对齐/i, qs: ['越狱 红队 提示注入', '幻觉 抑制 溯源', 'AI 治理 监管 法案'] },
+  { re: /成本|算力|芯片|模型/i, qs: ['推理成本 下降', 'AI 芯片 算力 HBM', '端侧小模型 本地智能'] },
+  { re: /教育|学习/i, qs: ['教育 AI 导师 个性化'] },
+  { re: /编程|代码|开发者|研发/i, qs: ['AI 编程 自主工程', '开发者 AI 辅助编码 数据'] },
+  { re: /mcp|协议|工具/i, qs: ['MCP 协议 生态 Server'] },
+  { re: /应用|行业|办公|机器人/i, qs: ['数字员工 办公自动化', '具身智能 机器人 VLA'] }
+];
+
+function deriveQueries(goal, step, max = 3) {
+  const text = goal + ' ' + step.title + ' ' + (step.detail || '');
+  // 数据收集类步骤：专攻数据集条目（语料中的数据集条目文本短，普通查询排不进 Top-K）
+  if (/数据|案例|图表|指标/.test(step.title + ' ' + (step.detail || ''))) {
+    return ['数据集 数据 图表', '采用率 成本 指数 数据', 'MCP Server 生态 数据'];
+  }
+  const qs = [];
+  for (const t of TOPIC_DICT) {
+    if (t.re.test(text)) {
+      for (const q of t.qs) {
+        if (!qs.includes(q)) qs.push(q);
+      }
+    }
+  }
+  if (!qs.length) {
+    qs.push('智能体 Agentic AI 自主行动 规划', 'RAG 检索增强生成 演进', 'MCP 协议 生态 Server');
+  }
+  return qs.slice(0, max);
+}
+
+function toBullets(text, cap = 3) {
+  return String(text || '').split('\n')
+    .map((l) => l.replace(/^-\s*/, '').trim())
+    .filter(Boolean)
+    .slice(0, cap);
+}
+
+async function execute(step, ctx) {
+  const { mission, blackboard, emit, runTool } = ctx;
+  const queries = deriveQueries(mission.goal, step);
+  emit('msg', { from: 'orchestrator', to: 'researcher', text: '请围绕「' + step.title + '」检索，建议关键词：' + queries.join(' / ') });
+
+  const seen = new Map(); // entryId → note（本次步骤内去重）
+  for (const q of queries) {
+    const res = await runTool(step, 'knowledge_search', { query: q, k: 5 });
+    if (res.ok) {
+      for (const hit of res.result.hits || []) {
+        if (!seen.has(hit.id)) seen.set(hit.id, hit);
+      }
+    }
+  }
+
+  // 展示「联网检索」能力（离线模式 web_search 自动回退内置语料并标注 simulated）
+  const web = await runTool(step, 'web_search', { query: mission.goal.slice(0, 60) + ' 最新进展' });
+  let webSimulated = false;
+  if (web.ok && web.result && Array.isArray(web.result.results)) {
+    webSimulated = Boolean(web.result.simulated);
+    for (const r of web.result.results.slice(0, 2)) {
+      const key = 'web:' + r.title;
+      if (![...seen.values()].some((h) => h.title === r.title)) {
+        seen.set(key, {
+          id: key,
+          title: r.title,
+          category: 'ecosystem',
+          text: r.snippet,
+          file: webSimulated ? 'web(模拟检索)' : 'web'
+        });
+      }
+    }
+  }
+
+  const hits = [...seen.values()].slice(0, 8);
+  const notes = hits.map((h) => {
+    // 并行安全：创建时再查一次全局台账，避免并行研究员重复收录同一条
+    if (blackboard.knownEntries.has(h.id)) return null;
+    blackboard.knownEntries.add(h.id);
+    blackboard.refCounter += 1;
+    const note = {
+      id: 'n' + blackboard.refCounter,
+      agent: 'researcher',
+      entryId: h.id,
+      title: h.title,
+      category: h.category,
+      bullets: toBullets(h.text),
+      source: h.file + (h.date ? '（' + h.date + '）' : ''),
+      data: h.data || null,
+      ref: blackboard.refCounter
+    };
+    blackboard.notes.push(note);
+    emit('note', note);
+    return note;
+  });
+
+  emit('msg', {
+    from: 'researcher',
+    to: 'analyst',
+    text: '已交付 ' + notes.length + ' 条研究笔记' + (webSimulated ? '（联网检索走的是内置语料模拟）' : '') + '，其中 ' + notes.filter((n) => n.data).length + ' 条带数据集，请查收。'
+  });
+  return notes;
+}
+
+module.exports = { execute, deriveQueries };
