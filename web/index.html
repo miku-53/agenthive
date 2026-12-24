@@ -56,6 +56,11 @@
           <textarea id="goalInput" rows="2" placeholder="试试：写一份《2027年AI智能体技术趋势调研报告》…（Ctrl+Enter 启动）"></textarea>
           <button id="runBtn" class="btn-run">▶ 启动任务</button>
         </div>
+        <label class="hitl-row">
+          <input type="checkbox" id="hitlToggle" />
+          写手动笔前暂停等我确认（HITL 审批门）
+          <span class="hitl-hint">开启后任务在成稿前暂停，你可批准或给修改意见</span>
+        </label>
         <div class="back-wrap"><button id="backToRun" class="mini-btn" hidden>◀ 返回进行中的任务</button></div>
 
         <div class="how">
@@ -84,6 +89,8 @@
           <span id="progressText" class="progress-text">0 / 0 步</span>
         </div>
         <div id="stepper" class="stepper"></div>
+
+        <div id="liveMap" class="live-map" hidden></div>
 
         <div class="run-grid">
           <div class="run-left">
@@ -169,6 +176,21 @@
     <div class="palette-card">
       <input id="paletteInput" type="text" placeholder="输入命令：视图 / 示例任务 / 主题…（Enter 执行第一个，Esc 关闭）" />
       <div id="paletteList" class="palette-list"></div>
+    </div>
+  </div>
+
+  <!-- HITL 审批门 -->
+  <div id="gateModal" hidden>
+    <div class="gate-card">
+      <div class="tour-brand">🚦 <b>HITL 审批门</b></div>
+      <h2>写手在等你确认</h2>
+      <p class="tour-sub">团队已完成研究与分析，以下是成稿计划。你可以直接批准，或给出修改意见（写手会融入成稿）。</p>
+      <div id="gateOutline" class="gate-outline"></div>
+      <textarea id="gateNotes" rows="3" placeholder="修改意见（可选），如：增加量化成果、语气更正式…"></textarea>
+      <div class="tour-foot">
+        <button id="gateApprove" class="btn-primary">✓ 批准并开始成稿</button>
+        <button id="gateReject" class="mini-btn">按意见修订</button>
+      </div>
     </div>
   </div>
 

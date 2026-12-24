@@ -17,6 +17,9 @@ const TOPIC_DICT = [
   { re: /应用|行业|办公|机器人/i, qs: ['数字员工 办公自动化', '具身智能 机器人 VLA'] }
 ];
 
+const config = require('../../config');
+const llm = require('../llm');
+
 function deriveQueries(goal, step, max = 3) {
   const text = goal + ' ' + step.title + ' ' + (step.detail || '');
   // 数据收集类步骤：专攻数据集条目（语料中的数据集条目文本短，普通查询排不进 Top-K）
@@ -46,7 +49,18 @@ function toBullets(text, cap = 3) {
 
 async function execute(step, ctx) {
   const { mission, blackboard, emit, runTool } = ctx;
-  const queries = deriveQueries(mission.goal, step);
+  let queries = deriveQueries(mission.goal, step);
+  // 大模型查询扩展：配置了模型就用 LLM 生成检索词，失败回退词典
+  if (config.llm.enabled) {
+    try {
+      const raw = await llm.chatOnce([
+        { role: 'system', content: '你是检索查询规划员。针对任务目标输出 3 个中文检索词，JSON 数组格式 {"queries":["...","...","..."]}，覆盖方法论与范例。' },
+        { role: 'user', content: '目标：' + mission.goal + '\n步骤：' + step.title }
+      ], { json: true, temperature: 0.2 });
+      const arr = JSON.parse(raw).queries;
+      if (Array.isArray(arr) && arr.length) queries = arr.map(String).slice(0, 3);
+    } catch (err) { /* 保持词典查询 */ }
+  }
   emit('msg', { from: 'orchestrator', to: 'researcher', text: '请围绕「' + step.title + '」检索，建议关键词：' + queries.join(' / ') });
 
   const seen = new Map(); // entryId → note（本次步骤内去重）

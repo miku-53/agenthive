@@ -10,6 +10,9 @@ const files = [
   'mission.test.js',
   'api.test.js',
   'robustness.test.js',
+  'mcp.test.js',
+  'a2a.test.js',
+  'hitl.test.js',
   'ui.test.js'
 ];
 

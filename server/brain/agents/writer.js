@@ -79,8 +79,6 @@ async function renderArtifact(ctx, meta) {
   lines.push('# ' + clip(mission.goal, 40) + '（' + name + ' · 初稿框架）');
   lines.push('');
   lines.push('> 由 **AgentHive 多智能体团队**完成 · ' + meta.dateStr + ' · ' + meta.modeLabel);
-  lines.push('> ⚠ 离线模板模式：结构、规范与方法论真实可用，**个人 / 项目内容需你填写**；配置大模型后可自动润色成稿。');
-  if (!notes.length) lines.push('> ⚠ 知识库未检索到相关方法论，以下为通用模板。');
   lines.push('');
   lines.push('## 一、写作规范速查（来自知识库）');
   lines.push('');
@@ -101,7 +99,65 @@ async function renderArtifact(ctx, meta) {
   lines.push('');
   if (!notes.length) lines.push('- （暂无）');
   for (const n of notes) lines.push('[' + n.ref + '] ' + n.title + ' — ' + n.source);
-  for (const l of lines) {
+
+  // 大模型起草：配置了模型就直接成稿（流式），离线/失败回退模板骨架
+  let drafted = false;
+  if (config.llm.enabled) {
+    try {
+      const noteText = notes.map((n) => n.title + '：' + n.bullets.join('；')).join('\n') || '（暂无）';
+      await llm.chatStream([
+        {
+          role: 'system',
+          content: '你是资深' + name + '写手。根据用户目标与写作规范，直接起草一份完整' + name
+            + '（Markdown，含小节标题，600-1200 字）。个人/项目信息用［占位］并附一句填写提示。'
+            + (mission.userNotes ? '必须融入用户修改意见。' : '')
+        },
+        {
+          role: 'user',
+          content: '目标：' + mission.goal
+            + '\n写作规范：\n' + noteText
+            + '\n自查清单：' + (ARTIFACT_CHECKLISTS[artifact] || []).join('；')
+            + (mission.userNotes ? '\n用户修改意见：' + mission.userNotes : '')
+        }
+      ], {
+        onDelta: (t) => { mission.report += t; emit('chunk', { text: t }); }
+      });
+      drafted = mission.report.length > 200;
+    } catch (err) {
+      drafted = false;
+    }
+  }
+
+  if (drafted) {
+    mission.report += '\n\n';
+    await stream(ctx, '\n\n');
+  } else {
+    const warn = '> ⚠ 离线模板模式：结构、规范与方法论真实可用，**个人 / 项目内容需你填写**；配置大模型后可自动润色成稿。'
+      + (!notes.length ? '\n> ⚠ 知识库未检索到相关方法论，以下为通用模板。' : '');
+    mission.report += warn + '\n\n';
+    await stream(ctx, warn + '\n\n');
+    for (const l of lines) {
+      mission.report += l + '\n';
+      await stream(ctx, l + '\n');
+    }
+  }
+
+  const tail = [];
+  tail.push('## 提交前自查清单');
+  tail.push('');
+  for (const c of (ARTIFACT_CHECKLISTS[artifact] || ARTIFACT_CHECKLISTS.resume)) tail.push('- [ ] ' + c);
+  if (mission.userNotes) {
+    tail.push('');
+    tail.push('## 用户修改意见（HITL）');
+    tail.push('');
+    tail.push('- ' + mission.userNotes);
+  }
+  tail.push('');
+  tail.push('## 参考资料');
+  tail.push('');
+  if (!notes.length) tail.push('- （暂无）');
+  for (const n of notes) tail.push('[' + n.ref + '] ' + n.title + ' — ' + n.source);
+  for (const l of tail) {
     mission.report += l + '\n';
     await stream(ctx, l + '\n');
   }
@@ -109,7 +165,7 @@ async function renderArtifact(ctx, meta) {
   emit('msg', {
     from: 'writer',
     to: 'reviewer',
-    text: name + '初稿框架完成（含规范速查 ' + notes.length + ' 条与自查清单），请按清单审校。'
+    text: (drafted ? name + '初稿（大模型起草）' : name + '初稿框架（离线模板）') + '完成，含规范速查 ' + notes.length + ' 条与自查清单，请按清单审校。'
   });
 }
 
@@ -197,6 +253,13 @@ async function execute(step, ctx) {
     + '- **数据口径**：本报告数据为内置语料中的示意数据，正式发布前请替换为官方来源\n\n';
   mission.report += sec;
   await stream(ctx, sec);
+
+  // 用户修改意见（HITL 审批门产物）
+  if (mission.userNotes) {
+    sec = '## 用户修改意见（HITL）\n\n- ' + mission.userNotes + '\n\n';
+    mission.report += sec;
+    await stream(ctx, sec);
+  }
 
   // 二、核心发现
   sec = '## 二、核心发现\n\n';

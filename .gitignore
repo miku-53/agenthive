@@ -2,4 +2,6 @@ node_modules/
 .env
 *.log
 data/tasks/
+data/corpus/_learned.json
+data/eval-report.md
 .DS_Store
