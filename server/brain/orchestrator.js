@@ -85,7 +85,7 @@ async function runMission({ goal, emit, gate }) {
     to: 'orchestrator',
     text: plan.artifact
       ? '任务类型：创作·' + (ARTIFACT_NAMES[plan.artifact] || plan.artifact)
-        + ' → 研究员(方法检索) → 写手(模板成稿) → 审校(规范质检)；本任务无数据集，分析师/工程师不介入'
+        + ' → 研究员 → 分析师(观察图表) → 写手 → 工程师(文档QA) → 审校'
       : '任务拆解为 ' + plan.steps.length + ' 步：' + plan.steps.map((s) => s.title).join(' → ')
   });
   storage.persist(mission);

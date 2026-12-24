@@ -48,6 +48,8 @@ module.exports = [
       if (p.intent !== 'create') throw new Error('意图: ' + p.intent);
       if (p.artifact !== 'resume') throw new Error('工件: ' + p.artifact);
       if (p.steps[p.steps.length - 1].agent !== 'reviewer') throw new Error('末步应是审校');
+      if (!p.steps.some((s) => s.agent === 'analyst')) throw new Error('分析师应参与');
+      if (!p.steps.some((s) => s.agent === 'engineer')) throw new Error('工程师应参与');
     }
   },
   {
