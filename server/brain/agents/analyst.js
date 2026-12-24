@@ -20,10 +20,6 @@ function pickUnit(note) {
 async function execute(step, ctx) {
   const { mission, blackboard, emit, runTool } = ctx;
   const datasets = blackboard.notes.filter((n) => n.data && Array.isArray(n.data) && n.data.length >= 2);
-  if (!datasets.length) {
-    emit('msg', { from: 'analyst', to: 'writer', text: '本轮研究没有拿到结构化数据集，报告将侧重定性结论。' });
-    return [];
-  }
 
   const made = [];
   for (const note of datasets.slice(0, 3)) {
@@ -53,8 +49,35 @@ async function execute(step, ctx) {
     made.push(chart);
   }
 
-  emit('msg', { from: 'analyst', to: 'writer', text: '已生成 ' + made.length + ' 张图表' + (blackboard.insights.length ? '和 ' + blackboard.insights.length + ' 条量化洞察' : '') + '，可直接嵌入报告。' });
+  // 观察图表：检索覆盖度分布 —— 每次任务都产出，分析师在任何任务类型下都有真实工作
+  const cats = {};
+  blackboard.notes.forEach((n) => { cats[n.category] = (cats[n.category] || 0) + 1; });
+  const catList = Object.keys(cats).map((k) => ({ label: CAT_LABEL[k] || k, value: cats[k] }));
+  if (catList.length >= 2) {
+    const obsId = 'chart-obs-' + (blackboard.charts.length + 1);
+    const obs = await runTool(step, 'chart_maker', {
+      type: 'bar', title: '检索覆盖度分布（本任务）', unit: '条', data: catList, id: obsId
+    });
+    if (obs.ok && obs.result.ok) {
+      blackboard.charts.push({ id: obsId, type: 'bar', title: '检索覆盖度分布（本任务）', unit: '条', data: catList, source: '执行观察' });
+      mission.artifacts.push({ id: obsId, kind: 'chart', name: '检索覆盖度分布（本任务）', svg: obs.result.svg });
+      emit('artifact', { id: obsId, kind: 'chart', name: '检索覆盖度分布（本任务）', svg: obs.result.svg });
+      made.push(obsId);
+    }
+  }
+
+  emit('msg', {
+    from: 'analyst',
+    to: 'writer',
+    text: (datasets.length ? '已生成 ' + made.length + ' 张图表（含检索覆盖度观察图）' : '本轮无结构化数据集，已生成检索覆盖度观察图')
+      + (blackboard.insights.length ? '和 ' + blackboard.insights.length + ' 条量化洞察' : '') + '，可直接嵌入报告。'
+  });
   return made;
 }
+
+const CAT_LABEL = {
+  agents: '智能体技术', rag: 'RAG', models: '模型与算力', safety: '安全与治理',
+  applications: '行业应用', ecosystem: '生态与趋势', writing: '写作方法论', learned: '自我进化'
+};
 
 module.exports = { execute, pickType };

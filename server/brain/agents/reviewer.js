@@ -32,6 +32,13 @@ async function execute(step, ctx) {
       name: '篇幅适中',
       pass: report.length >= 600,
       note: '约 ' + report.length + ' 字'
+    },
+    {
+      name: '文档QA',
+      pass: !blackboard.lint || blackboard.lint.every((c) => c.pass),
+      note: blackboard.lint
+        ? '工程师沙箱 lint ' + blackboard.lint.filter((c) => c.pass).length + '/' + blackboard.lint.length + ' 通过'
+        : '本轮无文档QA步骤（不计为不通过）'
     }
   ];
 
