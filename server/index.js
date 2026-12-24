@@ -19,6 +19,19 @@ const { roster } = require('./brain/roles');
 const toolCount = toolModule.setup();
 const router = new Router();
 
+// 读 git 短 sha（零依赖：直接读 .git 文件），用于状态栏展示「跑的是哪版代码」
+function gitSha() {
+  try {
+    const head = fs.readFileSync(path.join(config.root, '.git', 'HEAD'), 'utf8').trim();
+    const m = head.match(/^ref:\s+(.+)$/);
+    const ref = m ? m[1] : head;
+    const sha = fs.readFileSync(path.join(config.root, '.git', ref), 'utf8').trim();
+    return sha.slice(0, 7);
+  } catch (err) {
+    return 'dev';
+  }
+}
+
 function json(res, data, code = 200) {
   res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' });
   res.end(JSON.stringify(data));
@@ -39,7 +52,10 @@ router.get('/api/status', (ctx) => json(ctx.res, {
   hitlGate: config.hitlGate,
   webSearch: config.webSearch.enabled,
   corpusEntries: rag.stats().entries,
-  tools: toolCount
+  tools: toolCount,
+  codeChangedAt: config.codeChangedAt,
+  startedAt: config.startedAt,
+  version: { sha: gitSha() }
 }));
 
 router.get('/api/tools', (ctx) => json(ctx.res, { tools: toolModule.registry.list() }));
@@ -326,6 +342,13 @@ if (require.main === module) {
   server.listen(config.port, host, () => {
     probeLocalModel(console.log);
     console.log('AgentHive 群智蜂巢已启动: http://localhost:' + config.port + (config.lan ? '（局域网可访问）' : ''));
+    // 监听服务端代码变化：当前进程跑的是启动时的旧代码，提醒重启（前端会显示横幅）
+    try {
+      fs.watch(path.join(config.root, 'server'), { recursive: true }, function () {
+        config.codeChangedAt = Date.now();
+        console.warn('[watch] 服务端代码已更新 —— 当前实例仍运行旧代码，重启后生效（界面会显示提示横幅）');
+      });
+    } catch (err) { /* 平台不支持递归 watch 时忽略 */ }
     console.log('模式: ' + (config.llm.enabled ? '大模型在线（' + config.llm.model + '）' : '离线演示引擎') + ' · 联网搜索: ' + (config.webSearch.enabled ? '已配置' : '内置语料模拟'));
     console.log('语料库: ' + stat.entries + ' 条 · 工具: ' + toolCount + ' 个 · 智能体: ' + roster().length + ' 名');
   });

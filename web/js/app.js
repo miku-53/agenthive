@@ -1127,9 +1127,15 @@
           $('statusText').textContent = '离线演示引擎 · 语料' + d.corpusEntries + '条';
           $('statusPill').title = '未配置 LLM_API_KEY。多智能体编排、工具、图表全部可用；配置后规划与成稿由大模型增强';
         }
-        updateStatusbar(d);
-        var banner = $('offlineBanner');
-        if (banner) banner.hidden = d.mode !== 'offline';
+    updateStatusbar(d);
+    var banner = $('offlineBanner');
+    if (banner) banner.hidden = d.mode !== 'offline';
+    var stale = $('staleBanner');
+    if (stale) stale.hidden = !d.codeChangedAt;
+    if (d.startedAt) {
+      $('sbMode').textContent += ' · 启动于 ' + new Date(d.startedAt).toLocaleTimeString('zh-CN', { hour12: false });
+    }
+    if (d.version && d.version.sha) $('sbMode').textContent += ' · @' + d.version.sha;
       })
       .catch(function () {
         $('statusText').textContent = '未连接服务 · 请先启动';

@@ -117,6 +117,14 @@
 .hitl-row input { accent-color: var(--indigo); }
 .hitl-hint { font-size: 11px; opacity: 0.75; }
 
+/* ===== 代码待重启横幅 ===== */
+.stale-banner {
+  padding: 8px 18px; font-size: 12.5px;
+  background: rgba(251, 191, 36, 0.12); color: var(--warn);
+  border-bottom: 1px solid rgba(251, 191, 36, 0.35);
+}
+.stale-banner[hidden] { display: none; }
+
 /* ===== 离线横幅与模型向导 ===== */
 .offline-banner {
   display: flex; align-items: center; justify-content: center; gap: 12px;
