@@ -25,6 +25,7 @@ const config = {
   port: Number(process.env.PORT || 3210),
   startedAt: Date.now(),
   codeChangedAt: 0,
+  learnEnabled: true,
   lan: /^(1|true|yes)$/i.test(process.env.LAN || ''),
   hitlGate: /^(1|true|yes)$/i.test(process.env.HITL_GATE || ''),
   localModel: {
