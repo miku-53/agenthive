@@ -11,6 +11,7 @@ const toolModule = require('./tools');
 const registry = require('./tools/registry');
 const mcp = require('./mcp');
 const a2a = require('./a2a');
+const { probeLocalModel } = require('./localmodel');
 const { runMission } = require('./brain/orchestrator');
 const { runChat } = require('./brain/chat');
 const { roster } = require('./brain/roles');
@@ -76,11 +77,78 @@ router.get('/api/metrics', (ctx) => {
   ctx.res.writeHead(200, { 'Content-Type': 'text/plain; version=0.0.4; charset=utf-8' });
   ctx.res.end(lines.join('\n') + '\n');
 });
-// ---- HITL 运行时开关 ----
-router.get('/api/settings', (ctx) => json(ctx.res, { hitlGate: config.hitlGate }));
-router.post('/api/settings', (ctx) => {
-  if (ctx.body && typeof ctx.body.hitlGate === 'boolean') config.hitlGate = ctx.body.hitlGate;
-  json(ctx.res, { hitlGate: config.hitlGate });
+// ---- 设置：HITL 开关 / 模型接入向导 / 本地模型探测 ----
+router.get('/api/settings', (ctx) => json(ctx.res, {
+  hitlGate: config.hitlGate,
+  llm: {
+    enabled: config.llm.enabled,
+    source: config.llm.source,
+    model: config.llm.model,
+    baseUrl: config.llm.baseUrl,
+    hasKey: Boolean(config.llm.apiKey),
+    localProbe: config.localModel.enabled
+  }
+}));
+
+// Key 校验：拿 Key 打一次 /models，401/403 = Key 无效，网络错 = 服务不可达
+async function validateKey(key, baseUrl) {
+  const url = String(baseUrl || config.llm.baseUrl || 'https://api.deepseek.com').replace(/\/+$/, '') + '/models';
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    const res = await fetch(url, { headers: { Authorization: 'Bearer ' + key }, signal: controller.signal });
+    clearTimeout(timer);
+    if (res.status === 401 || res.status === 403) return { valid: false, error: 'Key 无效或已过期（401/403），去平台重新生成一个' };
+    if (!res.ok) return { valid: false, error: '服务返回 ' + res.status };
+    return { valid: true };
+  } catch (err) {
+    return { valid: false, error: '连不上该服务：' + err.message + '（检查网络或服务地址）' };
+  }
+}
+
+// 把 Key 写回 .env（可选持久化；.env 已被 .gitignore 排除）
+function persistEnv(pairs) {
+  const file = path.join(config.root, '.env');
+  let lines = [];
+  try { lines = fs.readFileSync(file, 'utf8').split(/\r?\n/); } catch (e) { lines = []; }
+  for (const k of Object.keys(pairs)) {
+    const line = k + '=' + pairs[k];
+    const idx = lines.findIndex((l) => l.startsWith(k + '='));
+    if (idx >= 0) lines[idx] = line;
+    else lines.push(line);
+  }
+  fs.writeFileSync(file, lines.join('\n') + '\n');
+}
+
+router.post('/api/settings', async (ctx) => {
+  const body = ctx.body || {};
+  const out = {};
+  if (typeof body.hitlGate === 'boolean') config.hitlGate = body.hitlGate;
+  if (body.probeLocal) {
+    out.probeLocal = { found: await probeLocalModel(console.log) };
+  }
+  if (typeof body.llmApiKey === 'string' && body.llmApiKey.trim()) {
+    const key = body.llmApiKey.trim();
+    const check = await validateKey(key, body.llmBaseUrl);
+    if (!check.valid) return json(ctx.res, Object.assign(out, { ok: false, error: check.error }), 400);
+    config.llm.apiKey = key;
+    config.llm.enabled = true;
+    config.llm.source = 'cloud';
+    if (body.llmBaseUrl) config.llm.baseUrl = String(body.llmBaseUrl).replace(/\/+$/, '');
+    if (body.persist) {
+      persistEnv(Object.assign({ LLM_API_KEY: key }, body.llmBaseUrl ? { LLM_BASE_URL: body.llmBaseUrl } : {}));
+    }
+    out.ok = true;
+  }
+  out.hitlGate = config.hitlGate;
+  // 注意：任何情况下都不回传 Key 本身
+  out.llm = {
+    enabled: config.llm.enabled,
+    source: config.llm.source,
+    model: config.llm.model,
+    hasKey: Boolean(config.llm.apiKey)
+  };
+  json(ctx.res, out);
 });
 
 // ---- HITL 审批门应答 ----
@@ -246,25 +314,6 @@ const server = http.createServer(async (req, res) => {
 if (require.main === module) {
   const stat = rag.stats();
   const host = config.lan ? '0.0.0.0' : '127.0.0.1';
-  // 本地模型自动探测（Ollama 等 OpenAI 兼容服务）：有就插，没有就离线引擎
-  async function probeLocalModel() {
-    if (!config.localModel.enabled || config.llm.enabled) return;
-    try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 900);
-      const res = await fetch(config.localModel.baseUrl + '/models', { signal: controller.signal });
-      clearTimeout(timer);
-      if (!res.ok) return;
-      const data = await res.json();
-      const first = data.data && data.data[0] && data.data[0].id;
-      if (!first) return;
-      config.llm.enabled = true;
-      config.llm.source = 'local';
-      config.llm.baseUrl = config.localModel.baseUrl;
-      config.llm.model = first;
-      console.log('[local-model] 检测到本地模型 ' + first + '，已接入大模型增强');
-    } catch (err) { /* 无本地模型，保持离线引擎 */ }
-  }
   server.on('error', (err) => {
     if (err.code === 'EADDRINUSE') {
       console.error('[启动失败] 端口 ' + config.port + ' 已被占用：可能已经有一个 AgentHive 正在运行。');
@@ -275,7 +324,7 @@ if (require.main === module) {
     process.exit(1);
   });
   server.listen(config.port, host, () => {
-    probeLocalModel();
+    probeLocalModel(console.log);
     console.log('AgentHive 群智蜂巢已启动: http://localhost:' + config.port + (config.lan ? '（局域网可访问）' : ''));
     console.log('模式: ' + (config.llm.enabled ? '大模型在线（' + config.llm.model + '）' : '离线演示引擎') + ' · 联网搜索: ' + (config.webSearch.enabled ? '已配置' : '内置语料模拟'));
     console.log('语料库: ' + stat.entries + ' 条 · 工具: ' + toolCount + ' 个 · 智能体: ' + roster().length + ' 名');

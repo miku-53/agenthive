@@ -262,6 +262,23 @@
     } catch (e) { /* 静默 */ }
   }
 
+  // ---------- 模型接入向导 ----------
+  function openModelModal() {
+    fetch('/api/settings').then(function (r) { return r.json(); }).then(function (d) {
+      var llm = d.llm || {};
+      $('mmTitle').textContent = llm.enabled
+        ? '当前：' + (llm.source === 'local' ? '本地模型 · ' + llm.model : '云端大模型 · ' + llm.model)
+        : '当前：离线引擎';
+      $('mmSub').textContent = llm.enabled
+        ? '模型已接入，规划 / 起草 / 问答由模型驱动；离线引擎仍作为兜底与评测基线。'
+        : '离线引擎已全功能可用（演示 / 兜底 / 评测基线）。接入大模型后，规划、起草、问答升级为模型驱动。';
+      $('mmResult').textContent = '';
+      $('mmProbeResult').textContent = '';
+    }).catch(function () { });
+    $('modelModal').hidden = false;
+  }
+  function closeModelModal() { $('modelModal').hidden = true; }
+
   function resetRunUI() {
     var lm = $('liveMap');
     if (lm) lm.hidden = true;
@@ -1111,6 +1128,8 @@
           $('statusPill').title = '未配置 LLM_API_KEY。多智能体编排、工具、图表全部可用；配置后规划与成稿由大模型增强';
         }
         updateStatusbar(d);
+        var banner = $('offlineBanner');
+        if (banner) banner.hidden = d.mode !== 'offline';
       })
       .catch(function () {
         $('statusText').textContent = '未连接服务 · 请先启动';
@@ -1194,6 +1213,49 @@
     $('themeBtn').addEventListener('click', toggleTheme);
     $('gateApprove').addEventListener('click', function () { answerGate(true); });
     $('gateReject').addEventListener('click', function () { answerGate(false); });
+    $('statusPill').addEventListener('click', openModelModal);
+    $('bannerConnect').addEventListener('click', openModelModal);
+    $('mmClose').addEventListener('click', closeModelModal);
+    $('modelModal').addEventListener('click', function (e) {
+      if (e.target === $('modelModal')) closeModelModal();
+    });
+    $('mmConnect').addEventListener('click', function () {
+      var key = $('mmKey').value.trim();
+      if (!key) { $('mmResult').textContent = '请先粘贴 API Key'; return; }
+      $('mmResult').textContent = '校验中…';
+      fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          llmApiKey: key,
+          llmBaseUrl: $('mmBase').value.trim() || undefined,
+          persist: $('mmPersist').checked
+        })
+      }).then(function (r) {
+        return r.json().then(function (d) { return { status: r.status, d: d }; });
+      }).then(function (x) {
+        if (x.status === 200 && x.d.ok) {
+          $('mmResult').textContent = '✓ 接入成功：' + (x.d.llm.source === 'local' ? '本地' : '云端') + ' · ' + x.d.llm.model + ($('mmPersist').checked ? '（已写入 .env）' : '');
+          $('mmKey').value = '';
+          loadStatus();
+        } else {
+          $('mmResult').textContent = '✗ ' + (x.d.error || '接入失败');
+        }
+      }).catch(function (e) { $('mmResult').textContent = '✗ ' + e.message; });
+    });
+    $('mmProbe').addEventListener('click', function () {
+      $('mmProbeResult').textContent = '扫描中…';
+      fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ probeLocal: true })
+      }).then(function (r) { return r.json(); }).then(function (d) {
+        $('mmProbeResult').textContent = d.probeLocal && d.probeLocal.found
+          ? '✓ 检测到本地模型并已接入'
+          : '未发现本地 Ollama（127.0.0.1:11434）';
+        loadStatus();
+      }).catch(function (e) { $('mmProbeResult').textContent = '✗ ' + e.message; });
+    });
     $('hitlToggle').addEventListener('change', function () {
       fetch('/api/settings', {
         method: 'POST',

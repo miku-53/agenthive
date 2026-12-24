@@ -51,6 +51,10 @@
         <div class="hero-badge">🚀 多智能体自主任务平台 · 零依赖 · 可离线演示</div>
         <h1 class="hero-title">给一个目标，<span class="grad-text">六个智能体</span>帮你干完</h1>
         <p class="hero-sub">不用写提示词、不用一步步对话。下达目标后，规划师拆解任务，研究员检索资料，分析师画图表，工程师沙箱验证，写手成稿，审校质检——全程可视化。</p>
+        <div id="offlineBanner" class="offline-banner" hidden>
+          <span>🧊 当前运行在<b>离线引擎</b>：全功能可用、零配置兜底。</span>
+          <button id="bannerConnect" class="mini-btn">接入大模型，思考更强 →</button>
+        </div>
 
         <div class="hero-input">
           <textarea id="goalInput" rows="2" placeholder="试试：写一份《2027年AI智能体技术趋势调研报告》…（Ctrl+Enter 启动）"></textarea>
@@ -176,6 +180,39 @@
     <div class="palette-card">
       <input id="paletteInput" type="text" placeholder="输入命令：视图 / 示例任务 / 主题…（Enter 执行第一个，Esc 关闭）" />
       <div id="paletteList" class="palette-list"></div>
+    </div>
+  </div>
+
+  <!-- 模型接入向导 -->
+  <div id="modelModal" hidden>
+    <div class="gate-card">
+      <div class="tour-brand">🔌 <b>模型接入向导</b></div>
+      <h2 id="mmTitle">当前：离线引擎</h2>
+      <p class="tour-sub" id="mmSub">离线引擎已全功能可用（演示 / 兜底 / 评测基线）。接入大模型后，规划、起草、问答升级为模型驱动。</p>
+      <div class="mm-option">
+        <b>① 云端 API（推荐）</b>
+        <p>1. 打开 <a href="https://platform.deepseek.com" target="_blank" rel="noopener">platform.deepseek.com</a> 注册登录（DeepSeek；任意 OpenAI 兼容服务亦可）<br />
+        2. 左侧「API Keys」→ 创建密钥并复制<br />
+        3. 粘贴到下方「测试并接入」；勾选持久化会写入 .env（重启仍生效）</p>
+        <input id="mmKey" type="password" placeholder="粘贴 API Key（sk-…）" autocomplete="off" />
+        <input id="mmBase" type="text" placeholder="服务地址（默认 https://api.deepseek.com）" />
+        <label class="hitl-row"><input type="checkbox" id="mmPersist" checked /> 写入 .env 持久化</label>
+        <div class="tour-foot">
+          <button id="mmConnect" class="btn-primary">测试并接入</button>
+          <button id="mmClose" class="mini-btn">关闭</button>
+        </div>
+        <div id="mmResult" class="gate-meta"></div>
+      </div>
+      <div class="mm-option">
+        <b>② 本地 Ollama（免费 · 数据不出本机）</b>
+        <p>安装 Ollama 后执行 <code>ollama pull qwen2.5:7b</code>；服务启动时自动探测接入，或点下面立即扫描。</p>
+        <button id="mmProbe" class="mini-btn">立即扫描本地模型</button>
+        <div id="mmProbeResult" class="gate-meta"></div>
+      </div>
+      <div class="mm-option">
+        <b>③ 保持离线</b>
+        <p>现状即可用全部功能：编排、检索、图表、沙箱、报告、评测。适合演示与断网兜底。</p>
+      </div>
     </div>
   </div>
 

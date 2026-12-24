@@ -10,7 +10,7 @@
 [![CI](https://img.shields.io/badge/CI-GitHub_Actions-2088ff)](.github/workflows/ci.yml)
 ![Node](https://img.shields.io/badge/node-%E2%89%A518-brightgreen)
 ![Dependencies](https://img.shields.io/badge/runtime_dependencies-0-8b5cf6)
-![Tests](https://img.shields.io/badge/tests-73_passing-3ecf8e)
+![Tests](https://img.shields.io/badge/tests-76_passing-3ecf8e)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
 </div>
@@ -114,7 +114,18 @@ SERPER_API_KEY=...        # 研究员真实联网检索
 LAN=true                  # 局域网可访问
 ```
 
-## 🧪 测试（56 项，全绿）
+### 去哪接 API（四种来源，任选）
+
+| 来源 | 操作 |
+|---|---|
+| **界面向导（最简单）** | 点左下角状态胶囊或首页「接入大模型」横幅 → 粘贴 Key → 测试并接入（可勾选写入 .env） |
+| **DeepSeek 云端** | [platform.deepseek.com](https://platform.deepseek.com) 注册 → API Keys → 创建；任意 OpenAI 兼容服务（SiliconFlow / Moonshot / 智谱 / OpenRouter…）在向导里填服务地址即可 |
+| **本地 Ollama（免费）** | `ollama pull qwen2.5:7b`；启动自动探测，向导里也可手动扫描 |
+| **系统环境变量** | `DEEPSEEK_API_KEY` 或 `LLM_API_KEY`，启动自动识别 |
+
+三种状态的关系：离线引擎是**兜底与评测基线**（永不翻车）；接模型是**增强**；模型异常**自动降级回离线**。
+
+## 🧪 测试（76 项，全绿）
 
 ```bash
 npm test

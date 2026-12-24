@@ -13,6 +13,7 @@ const files = [
   'mcp.test.js',
   'a2a.test.js',
   'hitl.test.js',
+  'settings.test.js',
   'ui.test.js'
 ];
 
