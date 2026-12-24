@@ -196,6 +196,8 @@ module.exports = [
         return card.hidden === false && view.innerHTML.indexOf('<svg') >= 0;
       }, 15000, '回放渲染');
       assert.ok(global.document.getElementById('reportView').innerHTML.indexOf('<h3') >= 0);
+      assert.ok(global.document.getElementById('msgList').children.length > 0, '回放应还原消息总线');
+      assert.ok(global.document.getElementById('noteCount').textContent !== '0', '回放应还原研究笔记计数');
     }
   },
   {

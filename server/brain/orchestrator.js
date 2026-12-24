@@ -45,6 +45,14 @@ async function runMission({ goal, emit, gate }) {
   const mission = storage.createMission(goal);
   mission.mode = config.llm.enabled ? 'llm' : 'offline';
 
+  // 记录总线消息与研究笔记到任务档案（历史回放可完整还原）
+  const baseEmit = emit;
+  emit = function (type, data) {
+    if (type === 'msg' && mission.messages) mission.messages.push(data);
+    else if (type === 'note' && mission.notes) mission.notes.push(data);
+    baseEmit(type, data);
+  };
+
   emit('mission', { id: mission.id, title: mission.title, goal, mode: mission.mode, agents: roster() });
 
   const blackboard = { notes: [], charts: [], insights: [], stats: [], calc: null, refCounter: 0, knownEntries: new Set() };
@@ -166,7 +174,7 @@ async function runMission({ goal, emit, gate }) {
 
   // 4) 归档交付
   // 3.5) 知识库自我进化：把任务复盘蒸馏写回语料（Voyager 式技能库）
-  try {
+  if (config.learnEnabled) try {
     const learnedFile = path.join(config.corpusDir, '_learned.json');
     let learned = [];
     try { learned = JSON.parse(fs.readFileSync(learnedFile, 'utf8')); } catch (e) { learned = []; }

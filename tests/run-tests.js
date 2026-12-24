@@ -1,3 +1,10 @@
+// 测试隔离：任务档案写临时文件、关闭知识库自写回，避免污染真实数据
+const path = require('path');
+const os = require('os');
+const config = require('../server/config');
+config.tasksFile = path.join(os.tmpdir(), 'agenthive-test-missions-' + process.pid + '.json');
+config.learnEnabled = false;
+
 // 极简测试入口：node tests/run-tests.js（无需任何测试框架）
 const files = [
   'calc.test.js',

@@ -7,6 +7,9 @@ const config = require('../server/config');
 const { runMission } = require('../server/brain/orchestrator');
 
 tools.setup();
+// 评测隔离：不写真实任务档案、不写 learned 语料
+config.tasksFile = require('path').join(require('os').tmpdir(), 'agenthive-eval-missions-' + process.pid + '.json');
+config.learnEnabled = false;
 
 const GOALS = [
   '写一份《2027年AI智能体技术趋势调研报告》',

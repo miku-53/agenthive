@@ -665,6 +665,12 @@
         score.textContent = m.score + '分';
         item.appendChild(score);
       }
+      var time = document.createElement('span');
+      time.className = 'm-time';
+      time.textContent = new Date(m.createdAt).toLocaleString('zh-CN', {
+        month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false
+      });
+      item.appendChild(time);
       var del = document.createElement('button');
       del.className = 'm-del';
       del.textContent = '×';
@@ -717,6 +723,15 @@
         });
         refreshProgress();
         (m.spans || []).forEach(addSpanItem);
+        var ml = $('msgList');
+        ml.innerHTML = '';
+        if ((m.messages || []).length) m.messages.forEach(addMsgItem);
+        else ml.innerHTML = '<div class="mini-empty">该任务早于消息存档功能，未记录总线</div>';
+        var nl = $('noteList');
+        nl.innerHTML = '';
+        if ((m.notes || []).length) m.notes.forEach(addNoteItem);
+        else nl.innerHTML = '<div class="mini-empty">该任务早于笔记存档功能</div>';
+        $('noteCount').textContent = String((m.notes || []).length);
         (m.artifacts || []).forEach(function (a) {
           if (a.kind === 'chart' && a.svg) state.charts[a.id] = a.svg;
         });
