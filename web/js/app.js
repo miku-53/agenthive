@@ -152,7 +152,119 @@
   }
 
   // ---------- 任务台 ----------
+  // ---------- HITL 审批门 ----------
+  function showGate(d) {
+    state.gateMissionId = d.missionId;
+    var box = $('gateOutline');
+    box.innerHTML = '';
+    (d.outline || []).forEach(function (s, i) {
+      var item = document.createElement('div');
+      item.className = 'gate-step';
+      item.textContent = (i + 1) + '. ' + s;
+      box.appendChild(item);
+    });
+    var meta = document.createElement('div');
+    meta.className = 'gate-meta';
+    meta.textContent = '研究笔记 ' + (d.notes || 0) + ' 条 · 图表 ' + (d.charts || 0) + ' 张' + (d.artifact ? ' · 工件：' + d.artifact : '');
+    box.appendChild(meta);
+    $('gateNotes').value = '';
+    $('gateModal').hidden = false;
+  }
+
+  function answerGate(approved) {
+    if (!state.gateMissionId) return;
+    var notes = $('gateNotes').value.trim();
+    $('gateModal').hidden = true;
+    fetch('/api/missions/' + state.gateMissionId + '/gate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ approved: approved, notes: notes })
+    }).catch(function () { });
+    state.gateMissionId = null;
+  }
+
+  // ---------- 实时消息地图（SVG 节点 + 消息粒子） ----------
+  var MAP_POS = {
+    planner: [50, 8], orchestrator: [50, 26], researcher: [16, 26], analyst: [50, 44],
+    engineer: [84, 26], writer: [33, 54], reviewer: [67, 54], team: [50, 26], 'knowledge base': [50, 26]
+  };
+  function mapPos(key) { return MAP_POS[key] || MAP_POS.orchestrator; }
+  function svgEl(tag) { return document.createElementNS('http://www.w3.org/2000/svg', tag); }
+  function buildLiveMap(agents) {
+    var box = $('liveMap');
+    if (!box || typeof document.createElementNS !== 'function') return;
+    try {
+      box.innerHTML = '';
+      var svg = svgEl('svg');
+      svg.setAttribute('viewBox', '0 0 100 62');
+      svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+      [['planner', 'orchestrator'], ['orchestrator', 'researcher'], ['orchestrator', 'analyst'],
+        ['orchestrator', 'engineer'], ['orchestrator', 'writer'], ['orchestrator', 'reviewer']].forEach(function (e) {
+        var a = mapPos(e[0]), b = mapPos(e[1]);
+        var ln = svgEl('line');
+        ln.setAttribute('x1', a[0]); ln.setAttribute('y1', a[1]);
+        ln.setAttribute('x2', b[0]); ln.setAttribute('y2', b[1]);
+        ln.setAttribute('class', 'map-edge');
+        svg.appendChild(ln);
+      });
+      Object.keys(MAP_POS).forEach(function (key) {
+        if (key === 'team' || key === 'knowledge base') return;
+        var p = MAP_POS[key];
+        var c = svgEl('circle');
+        c.setAttribute('cx', p[0]); c.setAttribute('cy', p[1]); c.setAttribute('r', 4.6);
+        c.setAttribute('class', 'map-node');
+        c.setAttribute('id', 'mapnode-' + key);
+        var t = svgEl('text');
+        t.setAttribute('x', p[0]); t.setAttribute('y', p[1] + 8.6);
+        t.setAttribute('text-anchor', 'middle');
+        t.setAttribute('class', 'map-label');
+        var role = null;
+        (agents || []).forEach(function (a) { if (a.key === key) role = a; });
+        t.textContent = role ? role.name : key;
+        svg.appendChild(c);
+        svg.appendChild(t);
+      });
+      box.appendChild(svg);
+      box.hidden = false;
+    } catch (e) { /* SVG 不可用时静默跳过 */ }
+  }
+  function mapPacket(from, to) {
+    var box = $('liveMap');
+    if (!box || box.hidden || typeof document.createElementNS !== 'function') return;
+    try {
+      var svg = box.querySelector('svg');
+      if (!svg || typeof svg.appendChild !== 'function') return;
+      var a = mapPos(from), b = mapPos(to);
+      var dot = svgEl('circle');
+      dot.setAttribute('r', 2.2);
+      dot.setAttribute('class', 'map-packet');
+      svg.appendChild(dot);
+      var t0 = Date.now();
+      function step() {
+        var k = Math.min(1, (Date.now() - t0) / 700);
+        dot.setAttribute('cx', (a[0] + (b[0] - a[0]) * k).toFixed(2));
+        dot.setAttribute('cy', (a[1] + (b[1] - a[1]) * k).toFixed(2));
+        if (k < 1) requestAnimationFrame(step);
+        else if (dot.remove) dot.remove();
+      }
+      requestAnimationFrame(step);
+    } catch (e) { /* 静默 */ }
+  }
+  function flashNode(key) {
+    try {
+      var box = $('liveMap');
+      if (!box || box.hidden) return;
+      var node = box.querySelector('#mapnode-' + key);
+      if (node && node.classList) {
+        node.classList.add('flash');
+        setTimeout(function () { node.classList.remove('flash'); }, 1200);
+      }
+    } catch (e) { /* 静默 */ }
+  }
+
   function resetRunUI() {
+    var lm = $('liveMap');
+    if (lm) lm.hidden = true;
     state.charts = {};
     state.reportText = '';
     state.spans = [];
@@ -422,6 +534,7 @@
         $('runTitle').textContent = d.title || goal;
         $('runMode').textContent = '模式：' + (d.mode === 'llm' ? '大模型在线增强' : '离线演示引擎') + ' · 团队：' + (d.agents || []).map(function (a) { return a.name; }).join(' / ');
         buildStepper(d.agents);
+        buildLiveMap(d.agents);
       },
       plan: function (d) {
         state.stepStates = (d.steps || []).map(function (s) {
@@ -463,10 +576,11 @@
         });
       },
       agent: function (d) {
-        if (d.status === 'working') onAgentWorking(d.key);
+        if (d.status === 'working') { onAgentWorking(d.key); flashNode(d.key); }
         else onAgentDone(d.key);
       },
-      msg: addMsgItem,
+      msg: function (d) { addMsgItem(d); mapPacket(d.from, d.to); },
+      gate: showGate,
       note: addNoteItem,
       span: addSpanItem,
       artifact: function (d) {
@@ -902,7 +1016,10 @@
 
   // ---------- 状态栏 / 命令面板 ----------
   function updateStatusbar(d) {
-    $('sbMode').textContent = '模式：' + (d.mode === 'llm' ? '大模型在线' : '离线演示引擎');
+    $('sbMode').textContent = '模式：' + (d.mode === 'llm'
+      ? '大模型在线（' + (d.llmSource === 'local' ? '本地' : '云端') + '）'
+      : '离线演示引擎');
+    if (d.hitlGate) $('sbMode').textContent += ' · HITL 门开';
     $('sbCorpus').textContent = '语料 ' + d.corpusEntries + ' 条';
     $('sbTools').textContent = '工具 ' + d.tools + ' 个';
     if (window.__MD_DEGRADED__) $('sbMode').textContent += ' · MD 降级';
@@ -1075,6 +1192,15 @@
     $('menuBtn').addEventListener('click', function () { document.body.classList.add('side-open'); });
     $('overlay').addEventListener('click', function () { document.body.classList.remove('side-open'); });
     $('themeBtn').addEventListener('click', toggleTheme);
+    $('gateApprove').addEventListener('click', function () { answerGate(true); });
+    $('gateReject').addEventListener('click', function () { answerGate(false); });
+    $('hitlToggle').addEventListener('change', function () {
+      fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ hitlGate: $('hitlToggle').checked })
+      }).catch(function () { });
+    });
     $('animeBtn').addEventListener('click', function () { applyAnime(!state.anime); });
     $('helpBtn').addEventListener('click', showTour);
     $('tourDone').addEventListener('click', hideTour);
@@ -1166,6 +1292,9 @@
   });
 
   function init() {
+    fetch('/api/settings').then(function (r) { return r.json(); }).then(function (d) {
+      $('hitlToggle').checked = Boolean(d.hitlGate);
+    }).catch(function () { });
     document.documentElement.setAttribute('data-theme', state.theme);
     $('themeBtn').textContent = state.theme === 'dark' ? '🌙' : '☀️';
     if (localStorage.getItem('ah.anime') === '1') applyAnime(true);

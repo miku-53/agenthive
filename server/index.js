@@ -9,6 +9,8 @@ const storage = require('./storage');
 const rag = require('./rag');
 const toolModule = require('./tools');
 const registry = require('./tools/registry');
+const mcp = require('./mcp');
+const a2a = require('./a2a');
 const { runMission } = require('./brain/orchestrator');
 const { runChat } = require('./brain/chat');
 const { roster } = require('./brain/roles');
@@ -32,6 +34,8 @@ router.get('/api/status', (ctx) => json(ctx.res, {
   mode: config.llm.enabled ? 'llm' : 'offline',
   llm: config.llm.enabled,
   model: config.llm.enabled ? config.llm.model : null,
+  llmSource: config.llm.source,
+  hitlGate: config.hitlGate,
   webSearch: config.webSearch.enabled,
   corpusEntries: rag.stats().entries,
   tools: toolCount
@@ -72,6 +76,49 @@ router.get('/api/metrics', (ctx) => {
   ctx.res.writeHead(200, { 'Content-Type': 'text/plain; version=0.0.4; charset=utf-8' });
   ctx.res.end(lines.join('\n') + '\n');
 });
+// ---- HITL 运行时开关 ----
+router.get('/api/settings', (ctx) => json(ctx.res, { hitlGate: config.hitlGate }));
+router.post('/api/settings', (ctx) => {
+  if (ctx.body && typeof ctx.body.hitlGate === 'boolean') config.hitlGate = ctx.body.hitlGate;
+  json(ctx.res, { hitlGate: config.hitlGate });
+});
+
+// ---- HITL 审批门应答 ----
+router.post('/api/missions/:id/gate', (ctx) => {
+  const m = storage.getMission(ctx.params.id);
+  if (!m) return json(ctx.res, { error: '任务不存在' }, 404);
+  if (!m.gateResolver) return json(ctx.res, { error: '当前没有等待审批的门' }, 409);
+  const body = ctx.body || {};
+  m.gateResolver({ approved: Boolean(body.approved), notes: body.notes || '' });
+  json(ctx.res, { ok: true });
+});
+
+// ---- MCP Server 模式（JSON-RPC 2.0 over Streamable HTTP）----
+router.post('/mcp', async (ctx) => {
+  const payload = ctx.body;
+  if (!payload || payload.jsonrpc !== '2.0' || !payload.method) {
+    return json(ctx.res, { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Invalid Request' } }, 400);
+  }
+  try {
+    const out = await mcp.handle(payload);
+    json(ctx.res, out);
+  } catch (err) {
+    json(ctx.res, { jsonrpc: '2.0', id: payload.id || null, error: { code: -32603, message: err.message } });
+  }
+});
+
+// ---- A2A 代理卡与任务委托 ----
+router.get('/.well-known/agent.json', (ctx) => json(ctx.res, a2a.card()));
+router.post('/a2a/tasks', async (ctx) => {
+  const goal = String((ctx.body || {}).goal || '').trim().slice(0, 300);
+  if (!goal) return json(ctx.res, { error: 'goal 不能为空' }, 400);
+  try {
+    json(ctx.res, await a2a.runTask(goal));
+  } catch (err) {
+    json(ctx.res, { error: '委托执行失败：' + err.message }, 500);
+  }
+});
+
 router.get('/api/agents', (ctx) => json(ctx.res, { agents: roster() }));
 
 router.get('/api/missions', (ctx) => json(ctx.res, { missions: storage.listMissions() }));
@@ -177,7 +224,11 @@ const server = http.createServer(async (req, res) => {
     } catch {
       return notFound(res);
     }
-    if (pathname.startsWith('/api/')) {
+    const isApi = pathname.startsWith('/api/')
+      || pathname === '/mcp'
+      || pathname.startsWith('/a2a/')
+      || pathname === '/.well-known/agent.json';
+    if (isApi) {
       const found = router.match(req.method, pathname);
       if (!found) return notFound(res);
       const ctx = { req, res, params: found.params, body: null };
@@ -195,6 +246,25 @@ const server = http.createServer(async (req, res) => {
 if (require.main === module) {
   const stat = rag.stats();
   const host = config.lan ? '0.0.0.0' : '127.0.0.1';
+  // 本地模型自动探测（Ollama 等 OpenAI 兼容服务）：有就插，没有就离线引擎
+  async function probeLocalModel() {
+    if (!config.localModel.enabled || config.llm.enabled) return;
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 900);
+      const res = await fetch(config.localModel.baseUrl + '/models', { signal: controller.signal });
+      clearTimeout(timer);
+      if (!res.ok) return;
+      const data = await res.json();
+      const first = data.data && data.data[0] && data.data[0].id;
+      if (!first) return;
+      config.llm.enabled = true;
+      config.llm.source = 'local';
+      config.llm.baseUrl = config.localModel.baseUrl;
+      config.llm.model = first;
+      console.log('[local-model] 检测到本地模型 ' + first + '，已接入大模型增强');
+    } catch (err) { /* 无本地模型，保持离线引擎 */ }
+  }
   server.on('error', (err) => {
     if (err.code === 'EADDRINUSE') {
       console.error('[启动失败] 端口 ' + config.port + ' 已被占用：可能已经有一个 AgentHive 正在运行。');
@@ -205,6 +275,7 @@ if (require.main === module) {
     process.exit(1);
   });
   server.listen(config.port, host, () => {
+    probeLocalModel();
     console.log('AgentHive 群智蜂巢已启动: http://localhost:' + config.port + (config.lan ? '（局域网可访问）' : ''));
     console.log('模式: ' + (config.llm.enabled ? '大模型在线（' + config.llm.model + '）' : '离线演示引擎') + ' · 联网搜索: ' + (config.webSearch.enabled ? '已配置' : '内置语料模拟'));
     console.log('语料库: ' + stat.entries + ' 条 · 工具: ' + toolCount + ' 个 · 智能体: ' + roster().length + ' 名');

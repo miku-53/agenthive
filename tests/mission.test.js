@@ -76,6 +76,13 @@ module.exports = [
       // 消息总线应解释为何没有分析师/工程师
       const explain = c.events.some((e) => e.type === 'msg' && /分析师/.test(e.data.text || '') && /不介入/.test(e.data.text || ''));
       if (!explain) throw new Error('规划师未解释流水线取舍');
+      // 知识库自我进化：复盘已蒸馏写回
+      const fs = require('fs');
+      const path = require('path');
+      const learnedFile = path.join(__dirname, '..', 'data', 'corpus', '_learned.json');
+      if (!fs.existsSync(learnedFile)) throw new Error('_learned.json 应生成');
+      const learned = JSON.parse(fs.readFileSync(learnedFile, 'utf8'));
+      if (!learned.some((e) => e.category === 'learned')) throw new Error('应含 learned 条目');
     }
   }
 ];

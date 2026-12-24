@@ -10,7 +10,7 @@
 [![CI](https://img.shields.io/badge/CI-GitHub_Actions-2088ff)](.github/workflows/ci.yml)
 ![Node](https://img.shields.io/badge/node-%E2%89%A518-brightgreen)
 ![Dependencies](https://img.shields.io/badge/runtime_dependencies-0-8b5cf6)
-![Tests](https://img.shields.io/badge/tests-54_passing-3ecf8e)
+![Tests](https://img.shields.io/badge/tests-73_passing-3ecf8e)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
 </div>
@@ -46,6 +46,27 @@
 - **💬 对话** — 快速问答，先检索语料再回答，附来源
 - **🧰 工具箱** — MCP 风格注册中心 + **Try-it 控制台**：按 JSON Schema 自动生成表单，直接执行任意工具
 - **📈 轨迹** — OpenTelemetry 风格的 span 瀑布图 + 参数 JSON 展开（Agent 可观测性）
+
+## 🆕 v3 竞赛版：五条主线
+
+| 主线 | 落地 |
+|---|---|
+| **协议原生互操作** | ① **MCP Server 模式**：`POST /mcp`（JSON-RPC 2.0），任何 MCP 客户端可调用我们的 6 个工具；② **A2A 代理卡**：`/.well-known/agent.json` 暴露能力，`POST /a2a/tasks` 接受其他 agent 的任务委托 |
+| **真大脑** | 大模型全链路接管：规划（JSON mode）、研究（查询扩展）、创作（直接起草成稿）、对话（工具循环）；**本地模型自动探测**（Ollama 等，探测到即插即用）；离线引擎永远兜底 |
+| **人在回路（HITL）** | 审批门：写手动笔前暂停，弹出成稿计划等你**批准或给修改意见**，意见融入成稿；首页一键开关（`HITL_GATE` / 界面复选框） |
+| **自我进化** | 知识库自写回：每次任务的审校复盘自动蒸馏为 learned 语料条目（Voyager 式技能库），下次同类任务检索即受益 |
+| **可评测** | `npm run eval`：标准目标集跑完整流水线，输出评分对比报告（`data/eval-report.md`）；离线模式即确定性基线，配大模型重跑得对照组 |
+
+### 互操作示例
+
+```bash
+# 把我们的工具挂进任意 MCP 客户端（Claude Desktop / Cline 等）
+# mcp 配置：{ "url": "http://localhost:3210/mcp" }（Streamable HTTP）
+
+# 其他 agent 把任务委托给我们
+curl -X POST http://localhost:3210/a2a/tasks -H "Content-Type: application/json" \
+  -d '{"goal":"写一份项目方案书"}'
+```
 
 ## 🧰 内置工具（MCP 风格注册中心）
 

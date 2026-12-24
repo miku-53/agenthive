@@ -13,7 +13,12 @@ function load() {
   try {
     if (fs.existsSync(config.tasksFile)) {
       const arr = JSON.parse(fs.readFileSync(config.tasksFile, 'utf8'));
-      for (const m of arr) missions.set(m.id, m);
+      for (const m of arr) {
+        // 服务重启后仍标记为 running 的任务：执行者已消失，标为 interrupted
+        if (m.status === 'running') m.status = 'interrupted';
+        m.gateResolver = null;
+        missions.set(m.id, m);
+      }
     }
   } catch (err) {
     console.error('[storage] 任务档案读取失败，使用空数据继续：', err.message);

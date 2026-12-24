@@ -24,11 +24,17 @@ const config = {
   root: ROOT,
   port: Number(process.env.PORT || 3210),
   lan: /^(1|true|yes)$/i.test(process.env.LAN || ''),
+  hitlGate: /^(1|true|yes)$/i.test(process.env.HITL_GATE || ''),
+  localModel: {
+    enabled: /^(1|true|yes)$/i.test(process.env.AUTO_LOCAL_MODEL || 'true'),
+    baseUrl: process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434/v1'
+  },
   llm: {
     apiKey: llmKey,
     baseUrl: (process.env.LLM_BASE_URL || 'https://api.deepseek.com').replace(/\/+$/, ''),
     model: process.env.LLM_MODEL || 'deepseek-chat',
     enabled: Boolean(llmKey),
+    source: llmKey ? 'cloud' : null,
     timeoutMs: 60000
   },
   webSearch: {

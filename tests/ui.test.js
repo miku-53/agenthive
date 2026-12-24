@@ -19,7 +19,10 @@ function makeEl(id) {
     id,
     children: [],
     style: {},
-    innerHTML: '',
+    _html: '',
+    // 真实 DOM 语义：给 innerHTML 赋值会清空子节点（桩必须一致，否则累积出假象）
+    get innerHTML() { return this._html; },
+    set innerHTML(v) { this._html = String(v); this.children.length = 0; },
     textContent: '',
     value: '',
     hidden: false,
@@ -108,11 +111,15 @@ async function waitUntil(fn, timeoutMs = 45000, what = '条件') {
   };
   const msgs = global.document.getElementById('msgList').children.map(dumpText);
   const spans = global.document.getElementById('spanList').children.map(dumpText);
+  const card = global.document.getElementById('reviewCard');
   throw new Error('等待超时: ' + what
     + '\n[noteCount] ' + global.document.getElementById('noteCount').textContent
+    + '\n[reviewCard.hidden] ' + card.hidden
+    + '\n[report长度] ' + global.document.getElementById('reportView').innerHTML.length
+    + '\n[missionList数] ' + global.document.getElementById('missionList').children.length
+    + '\n[planList数] ' + global.document.getElementById('planList').children.length
     + '\n[msgList] ' + JSON.stringify(msgs).slice(0, 800)
-    + '\n[spanList] ' + JSON.stringify(spans).slice(0, 500)
-    + '\n[report长度] ' + global.document.getElementById('reportView').innerHTML.length);
+    + '\n[spanList] ' + JSON.stringify(spans).slice(0, 500));
 }
 
 module.exports = [
@@ -180,6 +187,8 @@ module.exports = [
         throw new Error('URL[' + codes + '] → ' + err.message);
       }
       assert.ok(list.missions.length >= 1);
+      const detail = await fetch(base() + '/api/missions/' + list.missions[0].id);
+      console.log('[replay] mission detail status =', detail.status);
       global.document.getElementById('missionList').children[0]._listeners.click[0]();
       await waitUntil(function () {
         const card = global.document.getElementById('reviewCard');

@@ -1,6 +1,9 @@
 // 编排器：任务入口。生成计划 → 逐角色执行（带轨迹追踪）→ 审校修复回路 → 归档。
 const storage = require('../storage');
 const config = require('../config');
+const fs = require('fs');
+const path = require('path');
+const rag = require('../rag');
 const registry = require('../tools/registry');
 const planner = require('./planner');
 const { ARTIFACT_NAMES } = require('./planner');
@@ -37,7 +40,7 @@ function summarizeTool(name, args, res) {
   }
 }
 
-async function runMission({ goal, emit }) {
+async function runMission({ goal, emit, gate }) {
   const started = Date.now();
   const mission = storage.createMission(goal);
   mission.mode = config.llm.enabled ? 'llm' : 'offline';
@@ -103,6 +106,30 @@ async function runMission({ goal, emit }) {
         text: '⚡ 并行执行：' + run.steps.map((s) => roleName(s.agent) + '·' + s.title).join(' ＋ ')
       });
     }
+
+    // HITL 审批门：写手动笔前暂停，等用户确认或修改意见（config.hitlGate / runMission.gate）
+    const gateOn = gate === undefined ? config.hitlGate : gate;
+    if (gateOn && run.steps.some((s) => s.agent === 'writer')) {
+      emit('gate', {
+        missionId: mission.id,
+        outline: plan.steps.map((s) => s.agent + '·' + s.title),
+        artifact: mission.artifact,
+        notes: blackboard.notes.length,
+        charts: blackboard.charts.length
+      });
+      const decision = await new Promise((resolve) => {
+        mission.gateResolver = (d) => { mission.gateResolver = null; resolve(d); };
+      });
+      mission.userNotes = decision && decision.notes ? String(decision.notes).slice(0, 2000) : '';
+      emit('msg', {
+        from: 'orchestrator',
+        to: 'writer',
+        text: decision && decision.approved
+          ? (mission.userNotes ? '用户已批准并附修改意见，写手请结合意见成稿' : '用户已批准大纲，写手开始成稿')
+          : '用户未批准并给出修改意见，写手请按意见修订后成稿'
+      });
+    }
+
     await Promise.all(run.steps.map(async (step) => {
       const fn = AGENTS[step.agent];
       if (!fn) return;
@@ -138,6 +165,39 @@ async function runMission({ goal, emit }) {
   }
 
   // 4) 归档交付
+  // 3.5) 知识库自我进化：把任务复盘蒸馏写回语料（Voyager 式技能库）
+  try {
+    const learnedFile = path.join(config.corpusDir, '_learned.json');
+    let learned = [];
+    try { learned = JSON.parse(fs.readFileSync(learnedFile, 'utf8')); } catch (e) { learned = []; }
+    const key = String(goal).slice(0, 60);
+    if (!learned.some((e) => Array.isArray(e.tags) && e.tags.indexOf('goal:' + key) >= 0)) {
+      const improvements = mission.review && mission.review.improvements
+        ? mission.review.improvements.join('；') : '无';
+      learned.push({
+        id: 'learned-' + (learned.length + 1),
+        category: 'learned',
+        title: '任务复盘：' + key,
+        tags: ['goal:' + key, 'learned'],
+        text: 'AgentHive 自动蒸馏的任务复盘：目标=' + key
+          + '；流水线=' + mission.plan.map((s) => s.agent).join('→')
+          + '；工具调用=' + mission.spans.length + ' 次'
+          + '；审校评分=' + (mission.review ? mission.review.score : '-')
+          + '；改进项=' + improvements
+          + '。后续同类任务：研究员优先补充改进项涉及的知识，写手规避上述改进项。'
+      });
+      fs.writeFileSync(learnedFile, JSON.stringify(learned, null, 2));
+      rag.buildIndex();
+      emit('msg', {
+        from: 'reviewer',
+        to: 'knowledge base',
+        text: '🧬 知识库自我进化 +1：任务复盘已蒸馏写回（类别 learned），累计 ' + learned.length + ' 条'
+      });
+    }
+  } catch (err) {
+    emit('error', { message: '知识写回失败：' + err.message });
+  }
+
   mission.durationMs = Date.now() - started;
   mission.status = 'done';
   storage.persist(mission);
