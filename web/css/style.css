@@ -278,6 +278,171 @@
 .view { animation: viewIn 0.28s ease; }
 @keyframes viewIn { from { opacity: 0; transform: translateY(8px); } }
 
+/* ============================================================
+   v5 视觉层 —— Calm UI × Glass 2.0 × 动态极光
+   借鉴：Linear/Vercel 表面体系（低彩度+边框替代阴影）、
+   2026 Bento 与 Calm UI 趋势、CSS-only 动态网格渐变、颗粒质感
+   ============================================================ */
+
+/* ---- 主题派生变量：光斑 / 暗角 / 边缘高光 ---- */
+:root {
+  --blob1: rgba(99, 102, 241, 0.22);
+  --blob2: rgba(34, 211, 238, 0.13);
+  --blob3: rgba(139, 92, 246, 0.16);
+  --vignette: rgba(0, 0, 0, 0.42);
+  --edge-light: rgba(255, 255, 255, 0.05);
+}
+[data-theme="light"] {
+  --blob1: rgba(99, 102, 241, 0.10);
+  --blob2: rgba(34, 211, 238, 0.09);
+  --blob3: rgba(139, 92, 246, 0.09);
+  --vignette: rgba(28, 35, 51, 0.05);
+  --edge-light: rgba(255, 255, 255, 0.6);
+}
+[data-anime="1"] {
+  --blob1: rgba(255, 126, 182, 0.18);
+  --blob2: rgba(103, 232, 249, 0.11);
+  --blob3: rgba(192, 132, 252, 0.15);
+  --vignette: rgba(0, 0, 0, 0.4);
+}
+
+/* ---- 动态极光背景层（CSS-only 网格渐变，三主题派生） ---- */
+#bgFx {
+  position: fixed; inset: 0; z-index: -3; pointer-events: none; overflow: hidden;
+  box-shadow: inset 0 0 200px var(--vignette);
+}
+#bgFx::before {
+  content: ""; position: absolute; inset: -22%;
+  background:
+    radial-gradient(36% 30% at 16% 10%, var(--blob1), transparent 62%),
+    radial-gradient(32% 26% at 84% 16%, var(--blob2), transparent 60%),
+    radial-gradient(38% 30% at 52% 94%, var(--blob3), transparent 64%);
+  filter: blur(70px) saturate(1.25);
+  animation: auroraDrift 28s ease-in-out infinite alternate;
+}
+@keyframes auroraDrift {
+  0% { transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
+  50% { transform: translate3d(2.5%, -2%, 0) scale(1.07) rotate(1.5deg); }
+  100% { transform: translate3d(-2%, 2.5%, 0) scale(1.03) rotate(-1deg); }
+}
+/* 胶片颗粒：打破数字平面感 */
+#bgFx::after {
+  content: ""; position: absolute; inset: 0; opacity: 0.045; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+body::before { background: none; } /* 静态极光让位给动态层 */
+
+/* ---- Glass 2.0：面板顶部内边缘高光，卡片不加噪阴影 ---- */
+.panel, .hero-input, .gate-card, .palette-card, .tour-card {
+  box-shadow: inset 0 1px 0 var(--edge-light), var(--shadow);
+}
+
+/* ---- 分段控制：视图标签滑动指示器 ---- */
+.tabs { position: relative; }
+.tab-glider {
+  position: absolute; top: 4px; bottom: 4px; left: 0; width: 0; z-index: 0;
+  border-radius: 10px; background: var(--panel2); border: 1px solid var(--line);
+  box-shadow: inset 0 1px 0 var(--edge-light), inset 0 -2px 0 var(--indigo);
+  transition: left 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), width 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.tab { position: relative; z-index: 1; }
+.tab.active { background: transparent; border-color: transparent; box-shadow: none; }
+
+/* ---- 控件：iOS 开关 / 渐变描边 chip / 按压反馈 ---- */
+input[type="checkbox"] {
+  appearance: none; -webkit-appearance: none; margin: 0; flex-shrink: 0;
+  width: 38px; height: 21px; border-radius: 999px; cursor: pointer;
+  background: var(--panel2); border: 1px solid var(--line);
+  position: relative; transition: background 0.2s, border-color 0.2s;
+}
+input[type="checkbox"]::before {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%;
+  background: var(--muted); transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.2s;
+}
+input[type="checkbox"]:checked { background: linear-gradient(135deg, var(--indigo), var(--violet)); border-color: transparent; }
+input[type="checkbox"]:checked::before { transform: translateX(17px); background: #fff; }
+input[type="checkbox"]:focus-visible { outline: 2px solid var(--indigo); outline-offset: 2px; }
+
+.chip, .mini-btn {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(var(--panel), var(--panel)) padding-box,
+    linear-gradient(135deg, rgba(148, 163, 204, 0.4), rgba(148, 163, 204, 0.12)) border-box;
+}
+.chip:hover, .mini-btn:hover {
+  background:
+    linear-gradient(var(--panel2), var(--panel2)) padding-box,
+    linear-gradient(135deg, var(--honey), var(--indigo)) border-box;
+}
+.btn-run, .btn-primary, #chatSend, .t-run2 {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 6px 20px rgba(99, 102, 241, 0.35);
+  transition: transform 0.15s, box-shadow 0.2s, filter 0.2s;
+}
+.btn-run:active, .btn-primary:active, #chatSend:active { transform: scale(0.97); }
+
+/* ---- 光标跟随聚光（Linear/Vercel 式卡片打光） ---- */
+.spot { position: relative; overflow: hidden; }
+.spot::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.25s;
+  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 0%), rgba(255, 255, 255, 0.07), transparent 65%);
+}
+.spot:hover::before { opacity: 1; }
+[data-theme="light"] .spot::before {
+  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 0%), rgba(99, 102, 241, 0.09), transparent 65%);
+}
+
+/* ---- Bento 布局：特色示例卡加宽 ---- */
+.examples { grid-template-columns: repeat(6, 1fr); }
+.example-card:nth-child(1) { grid-column: span 4; }
+.example-card:nth-child(2) { grid-column: span 2; }
+.example-card:nth-child(3) { grid-column: span 3; }
+.example-card:nth-child(4) { grid-column: span 3; }
+@media (max-width: 900px) {
+  .examples { grid-template-columns: 1fr 1fr; }
+  .example-card { grid-column: auto !important; }
+}
+
+/* ---- 排版细节：紧凑标题 / 数字等宽 ---- */
+.hero-title { letter-spacing: -0.6px; }
+.stat-hex b, .run-stats b, .review-score .rs-num { font-variant-numeric: tabular-nums; }
+.view-head h2 { letter-spacing: -0.2px; }
+
+/* ---- 顶栏 honey→indigo 渐变发丝线 ---- */
+#topbar { position: relative; }
+#topbar::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(245, 179, 1, 0.4), rgba(99, 102, 241, 0.4), transparent);
+}
+
+/* ---- 空态六边形水印 ---- */
+.mini-empty, .report-empty { position: relative; }
+.mini-empty::before, .report-empty::before {
+  content: ""; display: block; width: 34px; height: 38px; margin: 0 auto 10px;
+  clip-path: polygon(50% 0, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%);
+  background: linear-gradient(160deg, rgba(245, 179, 1, 0.14), rgba(99, 102, 241, 0.10));
+}
+
+/* ---- 滚动条：更细、悬停蜂蜜色 ---- */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: var(--line); border-width: 2px; }
+::-webkit-scrollbar-thumb:hover { background: var(--honey); }
+
+/* ---- 交错入场 ---- */
+.example-card, .how-item, .tool-card { animation: fadeUp 0.4s ease backwards; }
+.example-card:nth-child(1) { animation-delay: 0.04s; }
+.example-card:nth-child(2) { animation-delay: 0.1s; }
+.example-card:nth-child(3) { animation-delay: 0.16s; }
+.example-card:nth-child(4) { animation-delay: 0.22s; }
+.how-item:nth-child(1) { animation-delay: 0.05s; }
+.how-item:nth-child(3) { animation-delay: 0.12s; }
+.how-item:nth-child(5) { animation-delay: 0.19s; }
+
+/* ---- 尊重系统减弱动态 ---- */
+@media (prefers-reduced-motion: reduce) {
+  #bgFx::before, .hex-float, .map-edge, .view, .progress i::after { animation: none !important; }
+  * { transition-duration: 0.01ms !important; }
+}
+
 * { box-sizing: border-box; }
 html, body { height: 100%; }
 

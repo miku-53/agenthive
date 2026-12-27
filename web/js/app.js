@@ -134,6 +134,21 @@
   }
 
   // ---------- 视图切换 ----------
+  function positionGlider() {
+    try {
+      var glider = $('tabGlider');
+      var active = null;
+      document.querySelectorAll('.tab').forEach(function (t) {
+        if (t.classList.contains('active')) active = t;
+      });
+      if (!glider || !active || typeof active.getBoundingClientRect !== 'function' || !glider.parentElement) return;
+      var r = active.getBoundingClientRect();
+      var nr = glider.parentElement.getBoundingClientRect();
+      glider.style.left = (r.left - nr.left) + 'px';
+      glider.style.width = r.width + 'px';
+    } catch (e) { /* 桩环境静默 */ }
+  }
+
   function switchView(view) {
     state.view = view;
     ['mission', 'chat', 'tools', 'trace'].forEach(function (v) {
@@ -142,6 +157,7 @@
     document.querySelectorAll('.tab').forEach(function (t) {
       t.classList.toggle('active', t.getAttribute('data-view') === view);
     });
+    positionGlider();
   }
 
   // ---------- 引导 ----------
@@ -784,7 +800,7 @@
         grid.innerHTML = '';
         (d.tools || []).forEach(function (t) {
           var card = document.createElement('div');
-          card.className = 'tool-card';
+          card.className = 'tool-card spot';
           var head = document.createElement('div');
           head.className = 't-head';
           var emoji = document.createElement('div');
@@ -1340,7 +1356,7 @@
     });
     EXAMPLES.forEach(function (ex) {
       var card = document.createElement('div');
-      card.className = 'example-card';
+      card.className = 'example-card spot';
       var emoji = document.createElement('div');
       emoji.className = 'e-emoji';
       emoji.textContent = ex.emoji;
@@ -1385,6 +1401,15 @@
       e.preventDefault();
       sendChat($('chatInput').value);
     });
+    // 光标跟随聚光：示例卡/工具卡打光
+    document.addEventListener('mousemove', function (e) {
+      var card = e.target && e.target.closest ? e.target.closest('.spot') : null;
+      if (!card || typeof card.getBoundingClientRect !== 'function') return;
+      var r = card.getBoundingClientRect();
+      card.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+      card.style.setProperty('--my', (e.clientY - r.top) + 'px');
+    }, { passive: true });
+    window.addEventListener('resize', positionGlider);
     $('chatInput').addEventListener('keydown', function (e) {
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
         e.preventDefault();
@@ -1414,6 +1439,7 @@
     $('themeBtn').textContent = state.theme === 'dark' ? '🌙' : '☀️';
     if (localStorage.getItem('ah.anime') === '1') applyAnime(true);
     bindEvents();
+    positionGlider();
     chatWelcome();
     loadStatus();
     loadMissions();
