@@ -79,13 +79,34 @@ module.exports = [
       // 消息总线应解释完整流水线（分析师/工程师现在全任务参与）
       const explain = c.events.some((e) => e.type === 'msg' && /分析师/.test(e.data.text || '') && /工程师/.test(e.data.text || ''));
       if (!explain) throw new Error('规划师应解释完整流水线（含分析师/工程师）');
-      // 知识库自我进化：复盘已蒸馏写回
+    }
+  },
+  {
+    name: '知识库自我进化：隔离语料副本中验证复盘写回 learned',
+    fn: async () => {
       const fs = require('fs');
       const path = require('path');
-      const learnedFile = path.join(__dirname, '..', 'data', 'corpus', '_learned.json');
-      if (!fs.existsSync(learnedFile)) throw new Error('_learned.json 应生成');
-      const learned = JSON.parse(fs.readFileSync(learnedFile, 'utf8'));
-      if (!learned.some((e) => e.category === 'learned')) throw new Error('应含 learned 条目');
+      const os = require('os');
+      const rag = require('../server/rag');
+      const config = require('../server/config');
+      const tmpCorpus = fs.mkdtempSync(path.join(os.tmpdir(), 'agenthive-learn-'));
+      const realCorpus = config.corpusDir;
+      for (const f of fs.readdirSync(realCorpus)) {
+        if (f.endsWith('.json')) fs.copyFileSync(path.join(realCorpus, f), path.join(tmpCorpus, f));
+      }
+      config.corpusDir = tmpCorpus;
+      config.learnEnabled = true;
+      try {
+        await runMission({ goal: '写一份个人简历（learned 写回验证）', emit: function () { }, gate: false });
+        const learnedFile = path.join(tmpCorpus, '_learned.json');
+        if (!fs.existsSync(learnedFile)) throw new Error('_learned.json 应生成');
+        const learned = JSON.parse(fs.readFileSync(learnedFile, 'utf8'));
+        if (!learned.some((e) => e.category === 'learned')) throw new Error('应含 learned 条目');
+      } finally {
+        config.corpusDir = realCorpus;
+        config.learnEnabled = false;
+        rag.buildIndex();
+      }
     }
   }
 ];

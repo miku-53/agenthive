@@ -152,6 +152,30 @@
   }
 
   // ---------- 任务台 ----------
+  // ---------- 蜂巢统计徽章 ----------
+  function populateHeroStats(d) {
+    var box = $('heroStats');
+    if (!box || !d) return;
+    var items = [
+      [d.corpusEntries, '语料条目'],
+      [d.tools, '工具'],
+      [6, '智能体'],
+      [state.missions.length, '历史任务']
+    ];
+    box.innerHTML = '';
+    items.forEach(function (it) {
+      var chip = document.createElement('div');
+      chip.className = 'stat-hex';
+      var b = document.createElement('b');
+      b.textContent = String(it[0]);
+      var s = document.createElement('span');
+      s.textContent = it[1];
+      chip.appendChild(b);
+      chip.appendChild(s);
+      box.appendChild(chip);
+    });
+  }
+
   // ---------- HITL 审批门 ----------
   function showGate(d) {
     state.gateMissionId = d.missionId;
@@ -210,8 +234,13 @@
       Object.keys(MAP_POS).forEach(function (key) {
         if (key === 'team' || key === 'knowledge base') return;
         var p = MAP_POS[key];
-        var c = svgEl('circle');
-        c.setAttribute('cx', p[0]); c.setAttribute('cy', p[1]); c.setAttribute('r', 4.6);
+        var c = svgEl('polygon');
+        var pts = [];
+        for (var ha = 0; ha < 6; ha++) {
+          var ang = (Math.PI / 180) * (60 * ha - 90);
+          pts.push((p[0] + 5.2 * Math.cos(ang)).toFixed(2) + ',' + (p[1] + 5.8 * Math.sin(ang)).toFixed(2));
+        }
+        c.setAttribute('points', pts.join(' '));
         c.setAttribute('class', 'map-node');
         c.setAttribute('id', 'mapnode-' + key);
         var t = svgEl('text');
@@ -643,6 +672,7 @@
       .then(function (d) {
         state.missions = d.missions || [];
         renderMissions();
+        populateHeroStats(state.lastStatus || { corpusEntries: 0, tools: 0 });
         $('sbMissions').textContent = '任务 ' + state.missions.length + ' 个';
       })
       .catch(function () { });
@@ -1143,6 +1173,8 @@
           $('statusPill').title = '未配置 LLM_API_KEY。多智能体编排、工具、图表全部可用；配置后规划与成稿由大模型增强';
         }
     updateStatusbar(d);
+    populateHeroStats(d);
+    state.lastStatus = d;
     var banner = $('offlineBanner');
     if (banner) banner.hidden = d.mode !== 'offline';
     var stale = $('staleBanner');
