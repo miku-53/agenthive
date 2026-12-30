@@ -12,7 +12,8 @@ const registry = require('./tools/registry');
 const mcp = require('./mcp');
 const a2a = require('./a2a');
 const { probeLocalModel } = require('./localmodel');
-const { runMission } = require('./brain/orchestrator');
+const { runMission, getRunningCount } = require('./brain/orchestrator');
+const vector = require('./rag/vector');
 const { runChat } = require('./brain/chat');
 const { roster } = require('./brain/roles');
 
@@ -73,6 +74,27 @@ router.post('/api/tools/:name/invoke', async (ctx) => {
 });
 
 // Prometheus 风格指标（可观测性）
+// 系统自检：各子系统状态聚合（UI 自检面板 / 外部探针）
+router.get('/api/selfcheck', (ctx) => {
+  let learnedCount = 0;
+  try {
+    const f = path.join(config.corpusDir, '_learned.json');
+    if (fs.existsSync(f)) learnedCount = JSON.parse(fs.readFileSync(f, 'utf8')).length;
+  } catch (e) { /* 忽略 */ }
+  const ms = storage.listMissions();
+  json(ctx.res, {
+    node: process.version,
+    storage: { driver: storage.getDriver() },
+    vector: { ready: vector.isReady(), model: vector.getModel() },
+    llm: { enabled: config.llm.enabled, source: config.llm.source, model: config.llm.model },
+    hitlGate: config.hitlGate,
+    corpus: { entries: rag.stats().entries, learned: learnedCount },
+    tools: registry.list().length,
+    missions: { total: ms.length, running: getRunningCount() },
+    maxConcurrent: config.maxConcurrentMissions || 2
+  });
+});
+
 router.get('/api/metrics', (ctx) => {
   const lines = [
     '# HELP agenthive_uptime_seconds Server uptime in seconds',
@@ -234,6 +256,9 @@ router.delete('/api/missions/:id', (ctx) => json(ctx.res, { ok: storage.deleteMi
 router.post('/api/mission', async (ctx) => {
   const goal = String((ctx.body || {}).goal || '').trim().slice(0, 300);
   if (!goal) return json(ctx.res, { error: 'goal 不能为空' }, 400);
+  if (getRunningCount() >= (config.maxConcurrentMissions || 2)) {
+    return json(ctx.res, { error: '并发任务已满（最多 ' + (config.maxConcurrentMissions || 2) + ' 个），请稍后重试' }, 429);
+  }
   const { emit, close } = openSse(ctx.res);
   try {
     await runMission({ goal, emit });

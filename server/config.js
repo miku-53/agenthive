@@ -28,6 +28,7 @@ const config = {
   learnEnabled: true,
   embedEnabled: /^(1|true|yes)$/i.test(process.env.EMBED_ENABLED || 'true'),
   embedModel: process.env.EMBED_MODEL || 'nomic-embed-text',
+  maxConcurrentMissions: Number(process.env.MAX_CONCURRENT) || 2,
   lan: /^(1|true|yes)$/i.test(process.env.LAN || ''),
   hitlGate: /^(1|true|yes)$/i.test(process.env.HITL_GATE || ''),
   localModel: {

@@ -98,4 +98,6 @@ function cos(a, b) {
 function vecFor(entryId) { return docVectors.get(entryId) || null; }
 function isReady() { return ready; }
 
-module.exports = { probeAndBuild, queryVec, cos, vecFor, isReady };
+function getModel() { return model; }
+
+module.exports = { probeAndBuild, queryVec, cos, vecFor, isReady, getModel };

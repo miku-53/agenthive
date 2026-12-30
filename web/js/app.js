@@ -158,7 +158,7 @@
       t.classList.toggle('active', t.getAttribute('data-view') === view);
     });
     positionGlider();
-    if (view === 'evolution') renderEvolution();
+    if (view === 'evolution') { renderEvolution(); renderSelfcheck(); }
   }
 
   // ---------- 进化账本 ----------
@@ -240,6 +240,36 @@
       chip.appendChild(s);
       box.appendChild(chip);
     });
+  }
+
+  function renderSelfcheck() {
+    fetch('/api/selfcheck').then(function (r) { return r.json(); }).then(function (d) {
+      var grid = $('selfcheckGrid');
+      if (!grid) return;
+      grid.innerHTML = '';
+      var items = [
+        ['存储', d.storage.driver === 'sqlite' ? 'sqlite · WAL 并发' : 'json 兜底', d.storage.driver === 'sqlite'],
+        ['向量检索', d.vector.ready ? '启用 · ' + (d.vector.model || '') : 'BM25+同义词兜底', d.vector.ready],
+        ['大模型', d.llm.enabled ? (d.llm.source === 'local' ? '本地' : '云端') + ' · ' + d.llm.model : '离线引擎', d.llm.enabled],
+        ['HITL 门', d.hitlGate ? '开' : '关', true],
+        ['语料', d.corpus.entries + ' 条 · 教训 ' + d.corpus.learned + ' 条', true],
+        ['工具', d.tools + ' 个注册', true],
+        ['任务', d.missions.total + ' 总 · ' + d.missions.running + ' 运行中', true],
+        ['运行环境', d.node + ' · 并发上限 ' + d.maxConcurrent, true]
+      ];
+      items.forEach(function (it) {
+        var box = document.createElement('div');
+        box.className = 'sc-item';
+        var b = document.createElement('b');
+        b.textContent = it[0];
+        var v = document.createElement('span');
+        v.className = it[2] ? 'sc-ok' : 'sc-warn';
+        v.textContent = it[1];
+        box.appendChild(b);
+        box.appendChild(v);
+        grid.appendChild(box);
+      });
+    }).catch(function () { });
   }
 
   // ---------- HITL 审批门 ----------
@@ -717,7 +747,7 @@
         $('copyBtn').hidden = false;
         $('downloadBtn').hidden = false;
         loadMissions();
-        if (state.view === 'evolution') renderEvolution();
+        if (state.view === 'evolution') { renderEvolution(); renderSelfcheck(); }
       }
     }, state.controller.signal).catch(function (err) {
       if (!(err && err.name === 'AbortError')) {
@@ -1461,6 +1491,16 @@
       card.style.setProperty('--my', (e.clientY - r.top) + 'px');
     }, { passive: true });
     window.addEventListener('resize', positionGlider);
+    var tabsNav = document.querySelector('.tabs');
+    if (tabsNav) tabsNav.addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      var tabs = Array.prototype.slice.call(document.querySelectorAll('.tab'));
+      var idx = -1;
+      tabs.forEach(function (t, i) { if (t.classList.contains('active')) idx = i; });
+      var next = e.key === 'ArrowRight' ? (idx + 1) % tabs.length : (idx - 1 + tabs.length) % tabs.length;
+      switchView(tabs[next].getAttribute('data-view'));
+      if (tabs[next].focus) tabs[next].focus();
+    });
     $('chatInput').addEventListener('keydown', function (e) {
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
         e.preventDefault();

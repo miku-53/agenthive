@@ -78,5 +78,66 @@ module.exports = [
         body: JSON.stringify({ hitlGate: false })
       });
     }
+  },
+  {
+    name: 'HITL 纠正蒸馏为永久教训并应用于后续任务',
+    fn: async () => {
+      await helper.startServer();
+      const fs = require('fs');
+      const path = require('path');
+      const os = require('os');
+      const rag = require('../server/rag');
+      const { runMission } = require('../server/brain/orchestrator');
+      const realCorpus = config.corpusDir;
+      config.corpusDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agenthive-hitl-learn-'));
+      for (const f of fs.readdirSync(realCorpus)) {
+        if (f.endsWith('.json')) fs.copyFileSync(path.join(realCorpus, f), path.join(config.corpusDir, f));
+      }
+      config.learnEnabled = true;
+      config.hitlGate = true;
+      rag.buildIndex();
+      try {
+        const goal = '帮我写一份求职简历（HITL 教训验证）';
+        const res = await fetch(helper.base() + '/api/mission', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ goal: goal })
+        });
+        const reader = res.body.getReader();
+        const dec = new TextDecoder();
+        let buf = '';
+        let missionId = null;
+        let sawGate = false;
+        while (!sawGate) {
+          const chunk = await reader.read();
+          if (chunk.done) break;
+          buf += dec.decode(chunk.value, { stream: true });
+          if (buf.includes('event: gate')) {
+            sawGate = true;
+            missionId = (buf.match(/"missionId":"(m[0-9a-f]+)"/) || [])[1];
+          }
+        }
+        assert.ok(sawGate, '应发出 gate 事件');
+        const g = await fetch(helper.base() + '/api/missions/' + missionId + '/gate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ approved: false, notes: '换成更正式的语气，并增加量化成果' })
+        });
+        assert.strictEqual(g.status, 200);
+        while (true) {
+          const chunk = await reader.read();
+          if (chunk.done) break;
+        }
+        const learned = JSON.parse(fs.readFileSync(path.join(config.corpusDir, '_learned.json'), 'utf8'));
+        assert.ok(learned.some((e) => (e.tags || []).includes('hitl')), '纠正意见应蒸馏为 hitl 教训');
+        const m2 = await runMission({ goal: goal, emit: function () { }, gate: false });
+        assert.ok(m2.appliedLessons >= 1, '二次任务应应用纠正教训');
+      } finally {
+        config.hitlGate = false;
+        config.learnEnabled = false;
+        config.corpusDir = realCorpus;
+        rag.buildIndex();
+      }
+    }
   }
 ];

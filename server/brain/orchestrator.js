@@ -40,7 +40,42 @@ function summarizeTool(name, args, res) {
   }
 }
 
-async function runMission({ goal, emit, gate }) {
+// 并发护栏：限制同时运行的任务数，多用户/多调用下不致资源耗尽
+let runningCount = 0;
+function getRunningCount() { return runningCount; }
+
+async function runMission(opts) {
+  const max = config.maxConcurrentMissions || 2;
+  if (runningCount >= max) {
+    const err = new Error('并发任务已满（最多 ' + max + ' 个），请稍后重试');
+    err.code = 'CONCURRENT_FULL';
+    throw err;
+  }
+  runningCount++;
+  try {
+    return await _runMission(opts);
+  } finally {
+    runningCount--;
+  }
+}
+
+// 写教训到 learned 语料（立即重建索引，同进程可检索）
+function writeLearned(entry) {
+  if (!config.learnEnabled) return null;
+  try {
+    const file = path.join(config.corpusDir, '_learned.json');
+    let arr = [];
+    try { arr = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { arr = []; }
+    if (!arr.some((e) => e.id === entry.id)) arr.push(entry);
+    fs.writeFileSync(file, JSON.stringify(arr, null, 2));
+    rag.buildIndex();
+    return entry;
+  } catch (err) {
+    return null;
+  }
+}
+
+async function _runMission({ goal, emit, gate }) {
   const started = Date.now();
   const mission = storage.createMission(goal);
   mission.mode = config.llm.enabled ? 'llm' : 'offline';
@@ -129,6 +164,23 @@ async function runMission({ goal, emit, gate }) {
         storage.setGateResolver(mission.id, (d) => { storage.takeGateResolver(mission.id); resolve(d); });
       });
       mission.userNotes = decision && decision.notes ? String(decision.notes).slice(0, 2000) : '';
+      // 拒绝意见蒸馏为永久教训：改一次，以后同类任务自动生效
+      if (!decision.approved && mission.userNotes) {
+        const w = writeLearned({
+          id: 'learned-hitl-' + mission.id,
+          category: 'learned',
+          title: '用户纠正：' + String(goal).slice(0, 40),
+          tags: ['hitl', 'goal:' + String(goal).slice(0, 60)],
+          text: '用户纠正意见（HITL）：' + mission.userNotes + '。后续同类任务须遵守该纠正，不再犯同样问题。'
+        });
+        if (w) {
+          emit('msg', {
+            from: 'orchestrator',
+            to: '团队',
+            text: '纠正意见已蒸馏为永久教训，后续同类任务会自动检索应用'
+          });
+        }
+      }
       emit('msg', {
         from: 'orchestrator',
         to: 'writer',
@@ -234,4 +286,4 @@ async function runMission({ goal, emit, gate }) {
   return mission;
 }
 
-module.exports = { runMission };
+module.exports = { runMission, getRunningCount };

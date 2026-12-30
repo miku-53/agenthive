@@ -132,6 +132,19 @@ module.exports = [
     }
   },
   {
+    name: '自检端点聚合各子系统',
+    fn: async () => {
+      await startServer();
+      const d = await (await fetch(base() + '/api/selfcheck')).json();
+      assert.ok(d.storage && ['sqlite', 'json'].includes(d.storage.driver));
+      assert.strictEqual(typeof d.vector.ready, 'boolean');
+      assert.strictEqual(typeof d.llm.enabled, 'boolean');
+      assert.ok(d.corpus && d.corpus.entries > 0);
+      assert.ok(d.missions && typeof d.missions.total === 'number');
+      assert.ok(d.maxConcurrent >= 1);
+    }
+  },
+  {
     name: '静态首页与路径穿越拦截',
     fn: async () => {
       await startServer();
