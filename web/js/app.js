@@ -151,13 +151,63 @@
 
   function switchView(view) {
     state.view = view;
-    ['mission', 'chat', 'tools', 'trace'].forEach(function (v) {
+    ['mission', 'chat', 'tools', 'trace', 'evolution'].forEach(function (v) {
       $('view-' + v).hidden = v !== view;
     });
     document.querySelectorAll('.tab').forEach(function (t) {
       t.classList.toggle('active', t.getAttribute('data-view') === view);
     });
     positionGlider();
+    if (view === 'evolution') renderEvolution();
+  }
+
+  // ---------- 进化账本 ----------
+  function renderEvolution() {
+    fetch('/api/missions').then(function (r) { return r.json(); }).then(function (d) {
+      var ms = (d.missions || []).slice(0, 20).reverse();
+      var curve = $('evoCurve');
+      curve.innerHTML = '';
+      if (!ms.length) {
+        curve.innerHTML = '<div class="mini-empty">还没有任务数据</div>';
+        return;
+      }
+      ms.forEach(function (m) {
+        var col = document.createElement('div');
+        col.className = 'evo-col';
+        var score = (m.score === null || m.score === undefined) ? 0 : m.score;
+        var lbl = document.createElement('div');
+        lbl.className = 'evo-lbl';
+        lbl.textContent = String(score);
+        var bar = document.createElement('div');
+        bar.className = 'evo-bar';
+        bar.style.height = Math.max(4, score) + '%';
+        bar.title = (m.title || '') + ' · ' + score + ' 分 · 应用教训 ' + (m.appliedLessons || 0) + ' 条';
+        col.appendChild(lbl);
+        col.appendChild(bar);
+        curve.appendChild(col);
+      });
+    }).catch(function () { });
+    fetch('/api/learned').then(function (r) { return r.json(); }).then(function (d) {
+      var learned = d.learned || [];
+      $('lessonCount').textContent = String(learned.length);
+      var list = $('lessonList');
+      list.innerHTML = '';
+      if (!learned.length) {
+        list.innerHTML = '<div class="mini-empty">还没有教训：任务完成后会自动蒸馏写回</div>';
+        return;
+      }
+      learned.slice().reverse().forEach(function (e) {
+        var card = document.createElement('div');
+        card.className = 'lesson-card';
+        var t = document.createElement('b');
+        t.textContent = e.title;
+        var p = document.createElement('p');
+        p.textContent = e.text;
+        card.appendChild(t);
+        card.appendChild(p);
+        list.appendChild(card);
+      });
+    }).catch(function () { });
   }
 
   // ---------- 引导 ----------
@@ -667,6 +717,7 @@
         $('copyBtn').hidden = false;
         $('downloadBtn').hidden = false;
         loadMissions();
+        if (state.view === 'evolution') renderEvolution();
       }
     }, state.controller.signal).catch(function (err) {
       if (!(err && err.name === 'AbortError')) {

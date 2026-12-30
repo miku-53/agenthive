@@ -124,6 +124,14 @@ module.exports = [
     }
   },
   {
+    name: '教训库端点返回数组',
+    fn: async () => {
+      await startServer();
+      const d = await (await fetch(base() + '/api/learned')).json();
+      assert.ok(Array.isArray(d.learned));
+    }
+  },
+  {
     name: '静态首页与路径穿越拦截',
     fn: async () => {
       await startServer();

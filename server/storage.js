@@ -76,8 +76,8 @@ function listMissions() {
   load();
   return [...missions.values()]
     .sort((a, b) => b.createdAt - a.createdAt)
-    .map(({ id, title, goal, mode, status, createdAt, durationMs, review }) =>
-      ({ id, title, goal, mode, status, createdAt, durationMs, score: review ? review.score : null }));
+    .map(({ id, title, goal, mode, status, createdAt, durationMs, review, appliedLessons }) =>
+      ({ id, title, goal, mode, status, createdAt, durationMs, score: review ? review.score : null, appliedLessons: appliedLessons || 0 }));
 }
 
 function deleteMission(id) {

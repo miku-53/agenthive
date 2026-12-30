@@ -40,6 +40,7 @@
         <button class="tab" data-view="chat">💬 对话</button>
         <button class="tab" data-view="tools">🧰 工具箱</button>
         <button class="tab" data-view="trace">📈 轨迹</button>
+        <button class="tab" data-view="evolution">🧬 进化</button>
       </nav>
       <button id="helpBtn" class="icon-btn" title="使用指南">?</button>
       <button id="animeBtn" class="icon-btn" title="樱花动漫模式">🌸</button>
@@ -172,6 +173,24 @@
         <p>每一次工具调用的时序瀑布 —— 智能体系统从 Demo 走向生产的分水岭。先在任务台跑一次任务，再回来看。</p>
       </div>
       <div id="traceBody" class="trace-body"><div class="report-empty">暂无轨迹。<br /><small>去任务台启动一次任务，这里就会出现完整瀑布图。</small></div></div>
+    </section>
+
+    <!-- 进化账本 -->
+    <section id="view-evolution" class="view" hidden>
+      <div class="view-head">
+        <h2>🧬 进化账本</h2>
+        <p>自我进化的可见证据：评分曲线、教训库、每次任务应用的历史教训数。系统越跑越准 —— 这不是口号，是数据。</p>
+      </div>
+      <div class="evo-wrap">
+        <div class="panel evo-panel">
+          <div class="panel-title">📊 审校评分曲线（最近 20 个任务）</div>
+          <div id="evoCurve" class="evo-curve"></div>
+        </div>
+        <div class="panel evo-panel">
+          <div class="panel-title">🧬 教训库 <span id="lessonCount" class="badge">0</span></div>
+          <div id="lessonList" class="lesson-list"></div>
+        </div>
+      </div>
     </section>
 
     <footer id="statusbar">

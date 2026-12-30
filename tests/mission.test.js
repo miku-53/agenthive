@@ -82,7 +82,7 @@ module.exports = [
     }
   },
   {
-    name: '知识库自我进化：隔离语料副本中验证复盘写回 learned',
+    name: '知识库自我进化：隔离语料副本中验证复盘写回 + 二次任务应用教训',
     fn: async () => {
       const fs = require('fs');
       const path = require('path');
@@ -97,11 +97,19 @@ module.exports = [
       config.corpusDir = tmpCorpus;
       config.learnEnabled = true;
       try {
-        await runMission({ goal: '写一份个人简历（learned 写回验证）', emit: function () { }, gate: false });
+        const goal = '帮我写一份求职简历（进化验证）';
+        const m1 = await runMission({ goal: goal, emit: function () { }, gate: false });
         const learnedFile = path.join(tmpCorpus, '_learned.json');
         if (!fs.existsSync(learnedFile)) throw new Error('_learned.json 应生成');
         const learned = JSON.parse(fs.readFileSync(learnedFile, 'utf8'));
-        if (!learned.some((e) => e.category === 'learned')) throw new Error('应含 learned 条目');
+        if (learned.length !== 1) throw new Error('同目标去重后应只有 1 条 learned，实际 ' + learned.length);
+        if (typeof m1.appliedLessons !== 'number') throw new Error('appliedLessons 应为数字');
+        // 二次任务：应检索到历史教训
+        const c2 = collector();
+        const m2 = await runMission({ goal: goal, emit: c2.emit, gate: false });
+        if (m2.appliedLessons < 1) throw new Error('二次任务应应用历史教训，实际 ' + m2.appliedLessons);
+        const announced = c2.events.some((e) => e.type === 'msg' && /自我进化闭环/.test(e.data.text || ''));
+        if (!announced) throw new Error('应播报自我进化闭环');
       } finally {
         config.corpusDir = realCorpus;
         config.learnEnabled = false;

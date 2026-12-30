@@ -152,6 +152,16 @@ async function runMission({ goal, emit, gate }) {
     storage.persist(mission);
   }
 
+  // 自我进化闭环：统计本任务检索并应用的历史教训（learned 语料）
+  mission.appliedLessons = blackboard.notes.filter((n) => n.category === 'learned').length;
+  if (mission.appliedLessons > 0) {
+    emit('msg', {
+      from: 'reviewer',
+      to: 'team',
+      text: '自我进化闭环：本任务检索并应用了 ' + mission.appliedLessons + ' 条历史教训'
+    });
+  }
+
   // 3) 审校修复回路（最多一轮）：审校提出可修复项 → 对应角色修复 → 写手补章节 → 复审
   let review = mission.review;
   if (review && review.fix) {

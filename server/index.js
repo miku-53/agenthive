@@ -203,6 +203,19 @@ router.post('/a2a/tasks', async (ctx) => {
   }
 });
 
+// 教训库（自我进化）：读取复盘蒸馏写回的 learned 条目
+router.get('/api/learned', (ctx) => {
+  try {
+    const file = path.join(config.corpusDir, '_learned.json');
+    const arr = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : [];
+    json(ctx.res, {
+      learned: arr.map((e) => ({ id: e.id, title: e.title, text: String(e.text || '').slice(0, 160) }))
+    });
+  } catch (err) {
+    json(ctx.res, { learned: [] });
+  }
+});
+
 router.get('/api/agents', (ctx) => json(ctx.res, { agents: roster() }));
 
 router.get('/api/missions', (ctx) => json(ctx.res, { missions: storage.listMissions() }));
