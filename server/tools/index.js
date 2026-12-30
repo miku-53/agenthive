@@ -22,7 +22,7 @@ function setup() {
       required: ['query']
     },
     fn: async ({ query, category, k }) => {
-      const hits = rag.search(String(query || ''), { k: Number(k) || 6, category: category || null });
+      const hits = await rag.search(String(query || ''), { k: Number(k) || 6, category: category || null });
       return {
         hits: hits.map((h) => ({
           id: h.entry.id,

@@ -354,6 +354,7 @@ if (require.main === module) {
   });
   server.listen(config.port, host, () => {
     probeLocalModel(console.log);
+    require('./rag/vector').probeAndBuild(console.log);
     console.log('AgentHive 群智蜂巢已启动: http://localhost:' + config.port + (config.lan ? '（局域网可访问）' : ''));
     // 监听服务端代码变化：当前进程跑的是启动时的旧代码，提醒重启（前端会显示横幅）
     try {

@@ -26,6 +26,8 @@ const config = {
   startedAt: Date.now(),
   codeChangedAt: 0,
   learnEnabled: true,
+  embedEnabled: /^(1|true|yes)$/i.test(process.env.EMBED_ENABLED || 'true'),
+  embedModel: process.env.EMBED_MODEL || 'nomic-embed-text',
   lan: /^(1|true|yes)$/i.test(process.env.LAN || ''),
   hitlGate: /^(1|true|yes)$/i.test(process.env.HITL_GATE || ''),
   localModel: {

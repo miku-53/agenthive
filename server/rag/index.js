@@ -4,6 +4,7 @@ const path = require('path');
 const config = require('../config');
 const { tokenize } = require('./tokenizer');
 const { expandQuery } = require('./synonyms');
+const vector = require('./vector');
 
 const K1 = 1.5;
 const B = 0.75;
@@ -53,8 +54,9 @@ function idf(term) {
   return Math.log(1 + (index.total - n + 0.5) / (n + 0.5));
 }
 
-// search(query, { k=6, category }) → [{ score, entry }]
-function search(query, opts = {}) {
+// search(query, { k=6, category }) → Promise<[{ score, entry }]>
+// 混合检索：有 embedding 索引时 BM25 与向量余弦做 RRF 融合，否则纯 BM25
+async function search(query, opts = {}) {
   if (!index) buildIndex();
   const k = opts.k || 6;
   // 查询侧扩展：LLM → 大模型/基座模型…，别名查询也能命中正名条目
@@ -73,10 +75,32 @@ function search(query, opts = {}) {
     }
     if (s > 0) scores.set(i, s);
   }
-  return [...scores.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, k)
+  const bm25Ranked = [...scores.entries()].sort((a, b) => b[1] - a[1]);
+  if (vector.isReady()) {
+    const qv = await vector.queryVec(query);
+    if (qv) {
+      const cosList = index.docs
+        .map((d, i) => [i, vector.cos(qv, vector.vecFor(d.entry.id))])
+        .filter((x) => x[1] > 0.02)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 20);
+      const fused = new Map();
+      bm25Ranked.forEach((pair, r) => fused.set(pair[0], (fused.get(pair[0]) || 0) + 1 / (60 + r)));
+      cosList.forEach((pair, r) => fused.set(pair[0], (fused.get(pair[0]) || 0) + 1 / (60 + r)));
+      return [...fused.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, k)
+        .map(([i, s]) => ({ score: Number(s.toFixed(4)), entry: index.docs[i].entry }));
+    }
+  }
+  return bm25Ranked.slice(0, k)
     .map(([i, score]) => ({ score: Number(score.toFixed(4)), entry: index.docs[i].entry }));
+}
+
+// 全量条目（向量索引构建用）
+function allEntries() {
+  if (!index) buildIndex();
+  return index.docs.map((d) => d.entry);
 }
 
 function stats() {
@@ -84,4 +108,4 @@ function stats() {
   return { entries: index.total };
 }
 
-module.exports = { buildIndex, search, stats };
+module.exports = { buildIndex, search, stats, allEntries };

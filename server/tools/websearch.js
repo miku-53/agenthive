@@ -28,7 +28,7 @@ async function search(query) {
       // 网络失败 → 静默回退本地语料，保证任务不中断
     }
   }
-  const hits = rag.search(q, { k: 5 });
+  const hits = await rag.search(q, { k: 5 });
   return {
     ok: true,
     simulated: true,

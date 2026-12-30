@@ -22,6 +22,7 @@ const files = [
   'a2a.test.js',
   'hitl.test.js',
   'settings.test.js',
+  'vector.test.js',
   'ui.test.js'
 ];
 
