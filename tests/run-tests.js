@@ -12,6 +12,7 @@ const files = [
   'sandbox.test.js',
   'markdown.test.js',
   'markdown-browser.test.js',
+  'rag.test.js',
   'registry.test.js',
   'planner.test.js',
   'mission.test.js',

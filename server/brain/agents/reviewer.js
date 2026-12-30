@@ -34,6 +34,16 @@ async function execute(step, ctx) {
       note: '约 ' + report.length + ' 字'
     },
     {
+      name: '覆盖广度',
+      pass: new Set(blackboard.notes.map((n) => n.category)).size >= 3,
+      note: '横跨 ' + new Set(blackboard.notes.map((n) => n.category)).size + ' 个主题域（要求 ≥3）'
+    },
+    {
+      name: '引用密度',
+      pass: blackboard.notes.filter((n) => n.ref).length >= 5,
+      note: '编号引用 ' + blackboard.notes.filter((n) => n.ref).length + ' 条（要求 ≥5）'
+    },
+    {
       name: '文档QA',
       pass: !blackboard.lint || blackboard.lint.every((c) => c.pass),
       note: blackboard.lint

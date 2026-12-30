@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const config = require('../config');
 const { tokenize } = require('./tokenizer');
+const { expandQuery } = require('./synonyms');
 
 const K1 = 1.5;
 const B = 0.75;
@@ -32,7 +33,8 @@ function loadEntries() {
 
 function buildIndex() {
   const docs = loadEntries().map((entry) => {
-    const tokens = tokenize([entry.title, entry.tags.join(' '), entry.text].join('\n'));
+    // 索引侧对称扩展：别名与正名互达
+    const tokens = tokenize(expandQuery([entry.title, entry.tags.join(' '), entry.text].join('\n')));
     const tf = new Map();
     for (const t of tokens) tf.set(t, (tf.get(t) || 0) + 1);
     return { entry, tf, len: tokens.length };
@@ -55,7 +57,8 @@ function idf(term) {
 function search(query, opts = {}) {
   if (!index) buildIndex();
   const k = opts.k || 6;
-  const terms = tokenize(query);
+  // 查询侧扩展：LLM → 大模型/基座模型…，别名查询也能命中正名条目
+  const terms = tokenize(expandQuery(query));
   if (!terms.length || !index.total) return [];
   const scores = new Map();
   for (let i = 0; i < index.docs.length; i++) {
