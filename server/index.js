@@ -171,9 +171,10 @@ router.post('/api/settings', async (ctx) => {
 router.post('/api/missions/:id/gate', (ctx) => {
   const m = storage.getMission(ctx.params.id);
   if (!m) return json(ctx.res, { error: '任务不存在' }, 404);
-  if (!m.gateResolver) return json(ctx.res, { error: '当前没有等待审批的门' }, 409);
+  const resolver = storage.takeGateResolver(ctx.params.id);
+  if (!resolver) return json(ctx.res, { error: '当前没有等待审批的门' }, 409);
   const body = ctx.body || {};
-  m.gateResolver({ approved: Boolean(body.approved), notes: body.notes || '' });
+  resolver({ approved: Boolean(body.approved), notes: body.notes || '' });
   json(ctx.res, { ok: true });
 });
 

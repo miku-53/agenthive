@@ -73,6 +73,7 @@ module.exports = [
       }
       if (!r.includes('STAR')) throw new Error('未引用 STAR 方法论');
       if (!r.includes('量化')) throw new Error('未引用量化要求');
+      if (!r.includes('示例句')) throw new Error('应含示例驱动半成品稿');
       if (!m.review || m.review.score < 85) {
         throw new Error('评分过低: ' + (m.review && m.review.score));
       }

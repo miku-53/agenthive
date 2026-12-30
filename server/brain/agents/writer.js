@@ -69,6 +69,30 @@ const ARTIFACT_CHECKLISTS = {
   speech: ['开场 30 秒内有钩子', '主体只讲 3 点', '每点有故事或数据支撑', '结尾有金句 + 行动号召', '按 200 字/分钟核字数']
 };
 
+// 示例驱动半成品稿：离线无模型时，给「可直接替换」的示例句，而非空框架
+const ARTIFACT_EXAMPLES = {
+  resume: [
+    '示例·项目经历：主导检索模块改造（S/T：报告检索延迟 3s），实现 BM25 倒排索引 + 同义词扩展（A），延迟降至 0.4s、命中率 +22%（R）。',
+    '示例·技能：精通 Node.js 与原生前端；熟悉 BM25 / RRF 混合检索、MCP 协议；能独立阅读并修改 agent 编排框架。'
+  ],
+  proposal: [
+    '示例·目标：上线后检索命中率 ≥ 85%、P95 延迟 ≤ 800ms（可验收数字）。',
+    '示例·对比：方案A 自建倒排索引（成本低/周期长） vs 方案B 接向量服务（周期短/依赖外部）—— 推荐 A，理由附后。'
+  ],
+  summary: [
+    '示例·成果：本季度完成 3 个模块上线，检索命中率 +22%，报告生成耗时下降 60%（数据化）。',
+    '示例·下一步：Q2 完成向量检索适配（责任人：本人，截止 4/30）。'
+  ],
+  email: [
+    '示例·主题行：请于 1/15 前确认 Q1 检索模块预算。',
+    '示例·BLUF 首段：申请 Q1 预算 2 万元用于向量检索适配，附报价单；盼 1/15 前批复。'
+  ],
+  speech: [
+    '示例·钩子：「三年前我们问 AI 能不能写代码，今天问它能不能做完整个项目。」',
+    '示例·三点主体：① 编排取代单模型；② 评测取代感觉；③ 进化取代静态。每点配一个数据。'
+  ]
+};
+
 // 创作类工件渲染：规范速查（真实检索）→ 正文框架（占位引导）→ 自查清单 → 参考资料
 async function renderArtifact(ctx, meta) {
   const { mission, blackboard, emit } = ctx;
@@ -90,6 +114,13 @@ async function renderArtifact(ctx, meta) {
   lines.push('## 二、' + name + '正文框架（占位符需替换）');
   lines.push('');
   for (const l of (ARTIFACT_BODIES[artifact] || ARTIFACT_BODIES.resume)) lines.push(l);
+  const examples = ARTIFACT_EXAMPLES[artifact] || ARTIFACT_EXAMPLES.resume;
+  if (examples.length) {
+    lines.push('');
+    lines.push('### 示例句（可直接替换为你的真实内容）');
+    lines.push('');
+    for (const ex of examples) lines.push('- ' + ex);
+  }
   lines.push('');
   lines.push('## 三、提交前自查清单');
   lines.push('');

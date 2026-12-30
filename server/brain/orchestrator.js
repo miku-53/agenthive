@@ -126,7 +126,7 @@ async function runMission({ goal, emit, gate }) {
         charts: blackboard.charts.length
       });
       const decision = await new Promise((resolve) => {
-        mission.gateResolver = (d) => { mission.gateResolver = null; resolve(d); };
+        storage.setGateResolver(mission.id, (d) => { storage.takeGateResolver(mission.id); resolve(d); });
       });
       mission.userNotes = decision && decision.notes ? String(decision.notes).slice(0, 2000) : '';
       emit('msg', {

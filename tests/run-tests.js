@@ -23,6 +23,7 @@ const files = [
   'hitl.test.js',
   'settings.test.js',
   'vector.test.js',
+  'storage.test.js',
   'ui.test.js'
 ];
 
