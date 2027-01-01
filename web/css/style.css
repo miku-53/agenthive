@@ -397,9 +397,20 @@ input[type="checkbox"]:focus-visible { outline: 2px solid var(--indigo); outline
 .example-card:nth-child(2) { grid-column: span 2; }
 .example-card:nth-child(3) { grid-column: span 3; }
 .example-card:nth-child(4) { grid-column: span 3; }
+.example-card:nth-child(5) { grid-column: span 6; }
 @media (max-width: 900px) {
   .examples { grid-template-columns: 1fr 1fr; }
   .example-card { grid-column: auto !important; }
+}
+
+/* ===== 广域并行：研究对象 chips ===== */
+.wide-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 8px; }
+.wide-chips[hidden] { display: none; }
+.wc-label { font-size: 11.5px; color: var(--muted); }
+.wc-chip {
+  font-size: 11.5px; font-weight: 700; padding: 3px 10px; border-radius: 999px;
+  background: rgba(34, 211, 238, 0.12); color: var(--cyan);
+  border: 1px solid rgba(34, 211, 238, 0.35);
 }
 
 /* ---- 排版细节：紧凑标题 / 数字等宽 ---- */

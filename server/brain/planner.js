@@ -30,6 +30,56 @@ function stepsOf(pairs) {
   }));
 }
 
+// ===== 广域并行研究（Wide Research，借鉴 Manus Wide Research）=====
+// 从目标里解析出「一组对象」：如「分别调研 MCP、RAG、智能体、端侧小模型」
+// → 每个对象派一名研究员（独立上下文）并行摸底 → 汇总对比表。
+function parseWideItems(goal) {
+  let g = String(goal || '').trim();
+  if (!g) return [];
+  const colon = Math.max(g.lastIndexOf('：'), g.lastIndexOf(':'));
+  if (colon >= 0) g = g.slice(colon + 1);
+  let parts = g.split(/[、，,；;\n]/).map((s) => s.trim()).filter(Boolean);
+  parts = parts.map((s) => s.replace(/^(\d+[.、)）]|[①-⑳]|[-*•])\s*/, '').trim());
+  if (parts.length) {
+    parts[0] = parts[0]
+      .replace(/^(?:(?:请|帮我|麻烦)\s*)*(?:(?:分别|逐一|一一|逐个|一起)\s*)*(?:(?:调研|研究|分析|了解|对比|评估|考察|梳理|看看|查查|查一下)\s*)*/, '')
+      .trim();
+  }
+  parts = parts.map((s) => s.replace(/等[^，。；]*$/, '').trim()).filter(Boolean);
+  parts = parts.filter((s, i) => parts.indexOf(s) === i); // 去重
+  if (parts.length < 2 || parts.length > 12) return [];
+  if (parts.some((s) => s.length > 24)) return [];
+  return parts;
+}
+
+function detectWide(goal) {
+  const g = String(goal || '');
+  if (detectArtifact(g)) return null; // 创作类优先，不走广域
+  const items = parseWideItems(g);
+  if (items.length < 2) return null;
+  const explicit = /分别|逐一|一一|逐个|每个|各个|所有|以下|这些|广域|批量|并行/.test(g);
+  if (!explicit && items.length < 3) return null;
+  return items;
+}
+
+function widePlan(items) {
+  const steps = items.map((it, i) => ({
+    id: 's' + (i + 1), agent: 'researcher', title: '并行·' + it,
+    detail: '独立上下文研究：' + it, group: 1, item: it
+  }));
+  let n = steps.length;
+  const push = (agent, title, detail, group) => {
+    n += 1;
+    steps.push({ id: 's' + n, agent, title, detail, group: group || null });
+  };
+  push('analyst', '广域覆盖图表', '按对象统计命中并生成覆盖度图表', 2);
+  push('engineer', '数据校验', '用沙箱脚本校验研究中的数据集', 2);
+  push('writer', '汇总对比报告', '对象总览对比表 + 逐个对象要点 + 图表');
+  push('engineer', '文档QA', '沙箱 lint：引用一致性 / 结构 / 占位符完整性检查');
+  push('reviewer', '质量审校', '检查覆盖与对比维度并评分');
+  return { intent: 'wide', artifact: null, wideItems: items, steps };
+}
+
 const TEMPLATES = [
   {
     intent: 'code',
@@ -106,6 +156,8 @@ function offlinePlan(goal) {
       ])
     };
   }
+  const wideItems = detectWide(goal);
+  if (wideItems) return widePlan(wideItems);
   const tpl = TEMPLATES.find((t) => t.match.test(goal)) || TEMPLATES[TEMPLATES.length - 1];
   return { intent: tpl.intent, artifact: null, steps: tpl.steps() };
 }
@@ -135,6 +187,9 @@ async function llmPlan(goal) {
 }
 
 async function makePlan(goal) {
+  // 广域研究：扇出数量必须确定且可审计 —— 不走 LLM 规划，直接按对象列表并行派发
+  const wideItems = detectWide(goal);
+  if (wideItems) return widePlan(wideItems);
   let plan = null;
   if (config.llm.enabled) {
     try {
@@ -148,4 +203,4 @@ async function makePlan(goal) {
   return plan;
 }
 
-module.exports = { makePlan, offlinePlan, detectArtifact, ARTIFACT_NAMES };
+module.exports = { makePlan, offlinePlan, detectArtifact, ARTIFACT_NAMES, parseWideItems, detectWide };

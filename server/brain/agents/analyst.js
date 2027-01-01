@@ -66,6 +66,26 @@ async function execute(step, ctx) {
     }
   }
 
+  // 广域研究：按对象统计命中笔记数 —— 覆盖面一眼可见（0 就是未覆盖）
+  if (mission.wideItems && mission.wideItems.length >= 2) {
+    const perItem = mission.wideItems.map((it) => ({
+      label: it,
+      value: blackboard.notes.filter((n) => n.item === it).length
+    }));
+    const wid = 'chart-wide-' + (blackboard.charts.length + 1);
+    const wres = await runTool(step, 'chart_maker', {
+      type: 'bar', title: '广域覆盖：各对象命中笔记数', unit: '条', data: perItem, id: wid
+    });
+    if (wres.ok && wres.result.ok) {
+      blackboard.charts.push({
+        id: wid, type: 'bar', title: '广域覆盖：各对象命中笔记数', unit: '条', data: perItem, source: '广域覆盖'
+      });
+      mission.artifacts.push({ id: wid, kind: 'chart', name: '广域覆盖：各对象命中笔记数', svg: wres.result.svg });
+      emit('artifact', { id: wid, kind: 'chart', name: '广域覆盖：各对象命中笔记数', svg: wres.result.svg });
+      made.push(wid);
+    }
+  }
+
   emit('msg', {
     from: 'analyst',
     to: 'writer',

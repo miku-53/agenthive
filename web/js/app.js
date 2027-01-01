@@ -27,6 +27,12 @@
       title: 'MCP 协议生态发展',
       desc: '研究 MCP 的生态增长曲线，并给出落地建议',
       goal: '调研 MCP 协议生态的发展并给出建议'
+    },
+    {
+      emoji: '🧭', tag: '广域并行',
+      title: '4 个对象 · 并行摸底',
+      desc: '每个对象各派一名研究员独立检索，再汇总成对象总览对比表 + 覆盖图',
+      goal: '分别调研 MCP、RAG、智能体、端侧小模型'
     }
   ];
 
@@ -420,6 +426,7 @@
     $('progressFill').style.width = '0%';
     $('progressText').textContent = '0 / 0 步';
     $('planList').innerHTML = '';
+    if ($('wideChips')) { $('wideChips').innerHTML = ''; $('wideChips').hidden = true; }
     $('noteList').innerHTML = '<div class="mini-empty">研究员检索后会出现在这里</div>';
     $('msgList').innerHTML = '<div class="mini-empty">智能体之间的沟通会实时显示在这里</div>';
     $('spanList').innerHTML = '<div class="mini-empty">每次调用检索/图表/沙箱都会记录在这里</div>';
@@ -712,6 +719,25 @@
         });
         setStepEl('planner', 'done');
         onAgentDone('planner');
+        var wc = $('wideChips');
+        if (wc) {
+          wc.innerHTML = '';
+          if (d.wideItems && d.wideItems.length) {
+            var wl = document.createElement('span');
+            wl.className = 'wc-label';
+            wl.textContent = '🧭 广域并行 · ' + d.wideItems.length + ' 个对象，各派一名研究员独立检索：';
+            wc.appendChild(wl);
+            d.wideItems.forEach(function (it) {
+              var chip = document.createElement('span');
+              chip.className = 'wc-chip';
+              chip.textContent = it;
+              wc.appendChild(chip);
+            });
+            wc.hidden = false;
+          } else {
+            wc.hidden = true;
+          }
+        }
         addMsgItem({
           from: '🗺️ 规划师', to: '团队',
           text: '任务拆解为 ' + (d.steps || []).length + ' 步，开始执行！'

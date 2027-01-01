@@ -200,6 +200,94 @@ async function renderArtifact(ctx, meta) {
   });
 }
 
+// 广域并行研究汇总报告：对象总览对比表 + 逐个对象卡 + 图表 + 参考资料
+async function renderWide(ctx, meta) {
+  const { mission, blackboard, emit } = ctx;
+  const items = mission.wideItems || [];
+  const notes = blackboard.notes;
+  const byItem = (it) => notes.filter((n) => n.item === it);
+  const covered = items.filter((it) => byItem(it).length > 0);
+  const lines = [];
+
+  lines.push('# 广域并行研究报告：' + clip(mission.goal, 40));
+  lines.push('');
+  lines.push('> 由 **AgentHive 多智能体团队**完成 · ' + meta.dateStr + ' · ' + meta.modeLabel
+    + ' · 广域并行研究（' + items.length + ' 个对象，各自独立上下文）');
+  lines.push('');
+  lines.push('## 摘要');
+  lines.push('');
+  lines.push('- **研究对象（' + items.length + '）**：' + items.join('、'));
+  lines.push('- **覆盖情况**：' + covered.length + '/' + items.length + ' 个对象在知识库中命中资料'
+    + (covered.length < items.length ? '；未覆盖对象已在总览表中如实标注' : ''));
+  lines.push('- **并行方式**：每个对象一名研究员独立检索、互不污染上下文，由写手汇总为对比总览');
+  lines.push('');
+  lines.push('## 对象总览');
+  lines.push('');
+  lines.push('| 对象 | 覆盖 | 核心要点 | 来源 |');
+  lines.push('|---|---|---|---|');
+  for (const it of items) {
+    const ns = byItem(it);
+    if (!ns.length) {
+      lines.push('| **' + it + '** | 未覆盖 | 知识库未检索到资料 | — |');
+      continue;
+    }
+    const key = clip(ns.filter((n) => !n.data).map((n) => n.bullets[0] || n.title).join('；') || ns[0].title, 70)
+      .replace(/\|/g, '\\|');
+    lines.push('| **' + it + '** | ' + ns.length + ' 条笔记 | ' + key + ' | '
+      + ns.slice(0, 3).map((n) => '[' + n.ref + ']').join(' ') + ' |');
+  }
+  lines.push('');
+  lines.push('## 逐个对象');
+  for (const it of items) {
+    lines.push('');
+    lines.push('### ' + it);
+    lines.push('');
+    const ns = byItem(it);
+    if (!ns.length) {
+      lines.push('- 知识库中未检索到「' + it + '」的相关资料，本对象暂无结论（不臆造）。');
+      continue;
+    }
+    for (const n of ns.slice(0, 4)) {
+      lines.push('- **' + n.title + '**：' + clip(n.bullets.join('；'), 130) + ' [' + n.ref + ']');
+    }
+  }
+  lines.push('');
+  if (blackboard.charts.length) {
+    lines.push('## 图表');
+    lines.push('');
+    for (const c of blackboard.charts) {
+      lines.push('**' + c.title + '**' + (c.unit ? '（' + c.unit + '）' : ''));
+      lines.push('');
+      lines.push('{{chart:' + c.id + '}}');
+      lines.push('');
+    }
+  }
+  lines.push('## 方法与口径');
+  lines.push('');
+  lines.push('- 每个对象由独立研究员并行检索（知识库 + 联网检索），各自成卡后再统一汇总。');
+  lines.push('- 覆盖不足的对象已如实标注「未覆盖」，不填充臆测内容。');
+  lines.push('');
+  lines.push('## 参考资料');
+  lines.push('');
+  const listed = new Set();
+  for (const n of notes) {
+    if (listed.has(n.ref)) continue;
+    listed.add(n.ref);
+    lines.push('[' + n.ref + '] ' + n.title + ' — ' + n.source);
+  }
+  for (const l of lines) {
+    mission.report += l + '\n';
+    await stream(ctx, l + '\n');
+  }
+  emit('artifact', { id: 'report', kind: 'report', name: '广域研究报告.md', chars: mission.report.length });
+  emit('msg', {
+    from: 'writer',
+    to: 'reviewer',
+    text: '广域报告完成：' + items.length + ' 个对象（覆盖 ' + covered.length + '）、总览对比表 + 逐个对象要点 + '
+      + blackboard.charts.length + ' 张图表，请审校。'
+  });
+}
+
 function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }
@@ -235,6 +323,12 @@ async function execute(step, ctx) {
   // 创作类任务：走工件渲染器，不套研究报告骨架
   if (mission.artifact && ARTIFACT_BODIES[mission.artifact]) {
     await renderArtifact(ctx, { dateStr, modeLabel });
+    return;
+  }
+
+  // 广域并行研究：对象总览对比表
+  if (mission.intent === 'wide' && Array.isArray(mission.wideItems) && mission.wideItems.length) {
+    await renderWide(ctx, { dateStr, modeLabel });
     return;
   }
 

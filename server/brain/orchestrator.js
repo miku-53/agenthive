@@ -122,11 +122,15 @@ async function _runMission({ goal, emit, gate }) {
   const plan = await planner.makePlan(goal);
   mission.plan = plan.steps;
   mission.artifact = plan.artifact || null;
-  emit('plan', { intent: plan.intent, steps: plan.steps });
+  mission.intent = plan.intent;
+  mission.wideItems = plan.wideItems || null;
+  emit('plan', { intent: plan.intent, steps: plan.steps, wideItems: plan.wideItems || null });
   emit('msg', {
     from: 'planner',
     to: 'orchestrator',
-    text: plan.artifact
+    text: plan.intent === 'wide'
+      ? '广域并行研究：' + plan.wideItems.length + ' 个对象各派一名研究员（独立上下文）并行摸底 → 分析师覆盖图表 → 写手汇总对比 → 工程师文档QA → 审校'
+      : plan.artifact
       ? '任务类型：创作·' + (ARTIFACT_NAMES[plan.artifact] || plan.artifact)
         + ' → 研究员 → 分析师(观察图表) → 写手 → 工程师(文档QA) → 审校'
       : '任务拆解为 ' + plan.steps.length + ' 步：' + plan.steps.map((s) => s.title).join(' → ')

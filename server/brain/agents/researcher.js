@@ -49,9 +49,24 @@ function toBullets(text, cap = 3) {
 
 async function execute(step, ctx) {
   const { mission, blackboard, emit, runTool } = ctx;
-  let queries = deriveQueries(mission.goal, step);
-  // 大模型查询扩展：配置了模型就用 LLM 生成检索词，失败回退词典
-  if (config.llm.enabled) {
+  const wideItem = step.item || null;
+  let queries;
+  if (wideItem) {
+    // 广域研究：每个对象独立上下文 —— 只用对象名 + 词典中该对象主题的检索词
+    queries = [wideItem];
+    for (const t of TOPIC_DICT) {
+      if (t.re.test(wideItem)) {
+        for (const q of t.qs) {
+          if (!queries.includes(q)) queries.push(q);
+        }
+      }
+    }
+    queries = queries.slice(0, 4);
+  } else {
+    queries = deriveQueries(mission.goal, step);
+  }
+  // 大模型查询扩展：配置了模型就用 LLM 生成检索词，失败回退词典（广域对象不走 LLM，保持隔离）
+  if (config.llm.enabled && !wideItem) {
     try {
       const raw = await llm.chatOnce([
         { role: 'system', content: '你是检索查询规划员。针对任务目标输出 3 个中文检索词，JSON 数组格式 {"queries":["...","...","..."]}，覆盖方法论与范例。' },
@@ -74,7 +89,7 @@ async function execute(step, ctx) {
   }
 
   // 展示「联网检索」能力（离线模式 web_search 自动回退内置语料并标注 simulated）
-  const web = await runTool(step, 'web_search', { query: mission.goal.slice(0, 60) + ' 最新进展' });
+  const web = await runTool(step, 'web_search', { query: wideItem ? wideItem : mission.goal.slice(0, 60) + ' 最新进展' });
   let webSimulated = false;
   if (web.ok && web.result && Array.isArray(web.result.results)) {
     webSimulated = Boolean(web.result.simulated);
@@ -94,14 +109,17 @@ async function execute(step, ctx) {
 
   const hits = [...seen.values()].slice(0, 8);
   const notes = hits.map((h) => {
-    // 并行安全：创建时再查一次全局台账，避免并行研究员重复收录同一条
-    if (blackboard.knownEntries.has(h.id)) return null;
-    blackboard.knownEntries.add(h.id);
+    // 并行安全：普通任务用全局台账去重；广域研究每个对象独立成卡，允许同一资料服务不同对象
+    if (!wideItem) {
+      if (blackboard.knownEntries.has(h.id)) return null;
+      blackboard.knownEntries.add(h.id);
+    }
     blackboard.refCounter += 1;
     const note = {
       id: 'n' + blackboard.refCounter,
       agent: 'researcher',
       entryId: h.id,
+      item: wideItem || undefined,
       title: h.title,
       category: h.category,
       bullets: toBullets(h.text),
@@ -117,7 +135,10 @@ async function execute(step, ctx) {
   emit('msg', {
     from: 'researcher',
     to: 'analyst',
-    text: '已交付 ' + notes.length + ' 条研究笔记' + (webSimulated ? '（联网检索走的是内置语料模拟）' : '') + '，其中 ' + notes.filter((n) => n.data).length + ' 条带数据集，请查收。'
+    text: (wideItem ? '对象「' + wideItem + '」' : '')
+      + (notes.length ? '已交付 ' + notes.length + ' 条研究笔记' : '知识库未命中该对象（诚实标注未覆盖）')
+      + (webSimulated ? '（联网检索走的是内置语料模拟）' : '')
+      + (notes.length ? '，其中 ' + notes.filter((n) => n.data).length + ' 条带数据集' : '') + '，请查收。'
   });
   return notes;
 }

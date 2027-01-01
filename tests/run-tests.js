@@ -24,6 +24,7 @@ const files = [
   'settings.test.js',
   'vector.test.js',
   'storage.test.js',
+  'wide.test.js',
   'ui.test.js'
 ];
 
